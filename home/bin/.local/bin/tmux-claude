@@ -2,7 +2,11 @@
 """Save tmux panes and their Claude Code sessions; rebuild them later.
 
 tmux-claude save                  before a reboot
-tmux-claude restore [--dry-run]   after it (sessions that exist are skipped)
+tmux-claude restore [--dry-run]   after it
+
+restore builds missing tmux sessions. In a session that already exists
+(as after tmux-resurrect) it types into the saved pane only if a shell is
+all that runs there. A Claude session that is already running is skipped.
 
 A save holds each pane's folder, the Claude session running in it
 (resumed by id), whether it ran nvim, and a copy of Claude's /tmp
@@ -101,7 +105,14 @@ def command_for(claude: dict) -> str:
     return shlex.join(args)
 
 
-def restore(folder: Path, dry: bool, socket: str | None, start: bool) -> None:
+def restore(
+    folder: Path,
+    dry: bool,
+    socket: str | None,
+    start: bool,
+    only: list[str],
+    skip: list[str],
+) -> None:
     manifest = json.loads((folder / "manifest.json").read_text())
     base = ["tmux", "-L", socket, "-f", "/dev/null"] if socket else ["tmux"]
     panes = manifest["panes"]
@@ -118,6 +129,7 @@ def restore(folder: Path, dry: bool, socket: str | None, start: bool) -> None:
             ["cp", "-a", "--update=none", f"{folder}/scratch/.", str(SCRATCH)],
             check=False,
         )
+        print("scratch folders copied back")
 
     def tmux(*args: str) -> str:
         if dry:
@@ -125,32 +137,78 @@ def restore(folder: Path, dry: bool, socket: str | None, start: bool) -> None:
             return "%dry"
         return run(*base, *args).strip()
 
-    existing = set()
-    listed = subprocess.run(
-        [*base, "list-sessions", "-F", "#{session_name}"],
-        capture_output=True,
-        text=True,
+    def query(*args: str) -> list[str]:
+        done = subprocess.run(
+            [*base, *args], capture_output=True, text=True, check=False
+        )
+        return done.stdout.splitlines()
+
+    running = {d["sessionId"] for d in live_claude()}
+
+    def line_for(p: dict) -> str | None:
+        if c := p.get("claude"):
+            if c["id"] in running or c["name"] in skip:
+                return None
+            return command_for(c)
+        return "nvim" if p["pane_current_command"] == "nvim" else None
+
+    def folder_of(p: dict) -> str:
+        cwd = p["pane_current_path"].removesuffix(" (deleted)")
+        if c := p.get("claude"):
+            cwd = c["cwd"]
+        return cwd if Path(cwd).is_dir() else str(Path.home())
+
+    existing = set(query("list-sessions", "-F", "#{session_name}"))
+    fmt = (
+        "#{session_name}:#{window_index}.#{pane_index}\t#{window_name}\t"
+        "#{pane_id}\t#{pane_current_command}\t#{pane_current_path}"
     )
-    existing.update(listed.stdout.split())
+    here = {
+        target: rest
+        for target, *rest in (
+            line.split("\t")
+            for line in query("list-panes", "-a", "-F", fmt)
+        )
+    }
     windows: dict[tuple[str, int], list[dict]] = {}
     for p in panes:
+        if only and p["session_name"] not in only:
+            continue
         key = (p["session_name"], int(p["window_index"]))
         windows.setdefault(key, []).append(p)
     made: set[str] = set()
     for (session, index), group in sorted(windows.items()):
+        group.sort(key=lambda p: int(p["pane_index"]))
+        if session in existing:
+            for p in group:
+                line = line_for(p)
+                if not line:
+                    continue
+                target = f"{session}:{index}.{p['pane_index']}"
+                label = f"{target} ({p['window_name']})"
+                found = here.get(target)
+                # tmux renames windows itself, so the folder also matches.
+                if not found or (
+                    found[0] != p["window_name"] and found[3] != folder_of(p)
+                ):
+                    print(f"skip {label}: no matching pane for: {line}")
+                    continue
+                _, pane, command, cwd = found
+                if command not in ("fish", "bash", "zsh"):
+                    print(f"skip {label}: {command} is running there")
+                    continue
+                if cwd != folder_of(p):
+                    line = f"cd {shlex.quote(folder_of(p))} && {line}"
+                if start:
+                    tmux("send-keys", "-t", pane, line, "Enter")
+                    if not dry:
+                        print(f"{label}: {line}")
+            continue
         # tmux renumbers digit-named sessions by a hook; keep them apart.
         name = f"restored-{session}" if session.isdigit() else session
-        if name in existing:
-            print(f"skip {name}:{index}, the session already exists")
-            continue
-        group.sort(key=lambda p: int(p["pane_index"]))
         first = None
         for p in group:
-            cwd = p["pane_current_path"].removesuffix(" (deleted)")
-            if c := p.get("claude"):
-                cwd = c["cwd"]
-            cwd = cwd if Path(cwd).is_dir() else str(Path.home())
-            where = ["-c", cwd, "-P", "-F", "#{pane_id}"]
+            where = ["-c", folder_of(p), "-P", "-F", "#{pane_id}"]
             if first is None and name not in made:
                 pane = tmux(
                     "new-session", "-d", "-s", name, "-x", "200", "-y", "50",
@@ -167,13 +225,7 @@ def restore(folder: Path, dry: bool, socket: str | None, start: bool) -> None:
             else:
                 pane = tmux("split-window", "-d", "-t", first, *where)
                 tmux("select-layout", "-t", first, "tiled")
-            if c := p.get("claude"):
-                line = command_for(c)
-            elif p["pane_current_command"] == "nvim":
-                line = "nvim"
-            else:
-                continue
-            if start:
+            if start and (line := line_for(p)):
                 tmux("send-keys", "-t", pane, line, "Enter")
         tmux("select-layout", "-t", first, group[0]["window_layout"])
 
@@ -189,6 +241,12 @@ def main() -> None:
     back.add_argument(
         "--no-start", action="store_true", help="open panes, run nothing"
     )
+    back.add_argument(
+        "--session", action="append", default=[], help="only this one"
+    )
+    back.add_argument(
+        "--skip", action="append", default=[], help="a Claude name to leave"
+    )
     args = parser.parse_args()
     if args.action == "save":
         save()
@@ -198,6 +256,8 @@ def main() -> None:
             args.dry_run,
             args.socket,
             not args.no_start,
+            args.session,
+            args.skip,
         )
 
 
