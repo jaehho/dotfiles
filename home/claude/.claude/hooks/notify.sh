@@ -34,6 +34,12 @@ log() {
 # stale HYPRLAND_INSTANCE_SIGNATURE. A stale value points at a dead
 # .socket.sock from a previous compositor run; hyprctl then fails and focus
 # goes nowhere. Pick a live instance from XDG_RUNTIME_DIR instead.
+# A hung compositor leaves hyprctl waiting, and the hook with it, so every
+# call below gives up after a second.
+hyprctl() {
+  timeout 1 "$(type -P hyprctl)" "$@"
+}
+
 hypr_ok() {
   hyprctl monitors -j >/dev/null 2>&1
 }
