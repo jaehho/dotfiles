@@ -18,7 +18,7 @@ The working tree holds live publication work only. Nothing finished is kept in i
 - The Merk 2022 STN-LFP corpus is not vendored: `nfe.lfp.dataset_root()` reads `$NFE_LFP_ROOT`, else `~/data/merk2022` (`doi:10.7910/DVN/IO2FLM`).
 - Typst `//` comments hold derivation notes, Razavi references, and verification thoughts.
 - Citations: Razavi refs are `§<section>, Eq. (<n>), p. <page>` (*Design of Analog CMOS Integrated Circuits*, 2nd ed., Zotero `YD6A9AIB`). Papers are `<First author> <year> <venue>` plus the Zotero key, e.g. `Fan 2011 JSSC [UF3SHXPW]`.
-- **Render and look before reporting done:** after any `typst compile` of a slide deck or figure-bearing document, run `pdftoppm -r 90 -f <p> -l <p> <doc>.pdf /tmp/<name>-p<p> -png` on each changed page, view the PNGs, and cross-check figure numbers against surrounding prose.
+- After `typst compile` of a deck or a document with figures, look at each changed page as rendered and check its figure numbers against the prose.
 - **Slide density (presentation decks):** slides carry terse bullet fragments, labels, equations, diagrams, tables, and numeric anchors only; move narrative phrasing, transitions, and explanations into `#pdfpc.speaker-note(...)` blocks (leave appendix/backup slides unless asked).
 
 ## Remote server (Cadence/Spectre)
