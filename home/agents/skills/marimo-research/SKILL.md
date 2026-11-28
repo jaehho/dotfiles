@@ -127,28 +127,7 @@ before you write or restructure it.
   Values stay typed where they are not the notebook's (a quote, a cited
   threshold, the rows of a toy example) or where they count a fixed list
   the notebook itself states ("the three strengths").
-- Name things in the terms of the audience the notebook is for.
-  Where the literature already has a name for a quantity, figure, or
-  method, use it, and look for one in the field's papers before choosing.
-  Coin a name only when none exists, and give the reason for it where it
-  is defined.
-  Things of one kind (the figures of one analysis, related quantities, a
-  notebook's follow-ups) share a naming scheme, so a name says what the
-  thing is and how it relates to the others.
-  Define each term once, where it first appears, and say there where this
-  notebook departs from the literature.
-  A word with many senses across contexts (column, layer, depth) gets
-  the specific one meant where it first appears, or a more specific
-  word replaces it.
-  Name the specific thing ("the left lobula", "the eye map's columns"),
-  never a relative or a shorthand the reader has to resolve ("the other
-  lobula", "the grid"); a thing defined in another notebook or section
-  is named and linked there.
-  Within a notebook keep one word per thing and one thing per word, across
-  prose, code names, column names, and figure labels.
-  Before coining a name, check the terms already defined.
-- When prose refers to a table, function, or variable, use the name it has
-  in the code.
+- Use the field's words: before naming a quantity, figure, method or filter, look for the name the field's papers use, and coin one only where none exists, giving its reason where it is defined. Keep one word per thing and one thing per word across prose, code names, column names and figure labels, so prose calls a table, function or variable by its name in the code, and check the terms already defined before adding one. Where a word has several senses (column, layer, depth), give the sense meant its own name where it first appears, and say which sources use which sense. Name the specific thing ("the left lobula", "the eye map's columns"), never a relative or a shorthand the reader has to resolve ("the other lobula", "the grid"), even one defined once; a thing defined in another notebook or section is named and linked there. Things of one kind share a naming scheme, so a name says what the thing is and how it relates to the others. Define each term once, where it first appears, in the terms of the notebook's audience, and say there where the notebook departs from the literature.
 - Define a variable in the cell where the prose first needs it, and say in
   the prose what each package function that cell calls does.
   A filter or reshape that the code shows plainly needs no sentence.
