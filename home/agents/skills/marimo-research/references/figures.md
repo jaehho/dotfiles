@@ -75,14 +75,6 @@ mo.hstack([panels[_group] for _group in groups])
 - The selection cell starts with
   `mo.stop(not widget.value, mo.md("_Nothing selected._"))`
   and ends with the selected rows as a table.
-- A drag cannot be simulated inside marimo.
-  Run the notebook with `marimo run`, drive it with Playwright
-  (the Python package only, `uv run --with playwright`,
-  and the system Chrome through `executable_path`),
-  and read the result cell.
-  marimo's widgets sit in shadow DOM,
-  so work from screenshot coordinates after scrolling the `#App` container.
-  Otherwise say you only checked the filter.
 
 ## Schematics
 
