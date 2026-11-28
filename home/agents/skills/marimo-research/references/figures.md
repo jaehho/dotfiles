@@ -110,17 +110,7 @@ schematic next to it.
 - Each kind of mark (a color, a shape, a line style, an edge) means one thing, the same in every diagram of the notebook, and a legend says what; for a definition or filter, what it keeps is colored and what it leaves out is gray. Decide what a new kind of diagram's nodes and edges mean before drawing it.
 - Follow it with a one-line interpolated caption that says what the
   schematic shows.
-- manim draws a still.
-  Build the mobjects in the cell and show them through a shared helper that
-  renders a PNG for `mo.image`.
-  manim compiles LaTeX when a mobject is made, so set
-  `manim.config.media_dir` once at import;
-  a `tempconfig` around the render is too late and writes `media/` into the
-  working directory.
-  Dim with a helper that touches only the strokes and fills that exist,
-  because `set_opacity` fills an open arc into a D.
-  It needs system LaTeX, cairo, and pango.
-  Use manim directly; video-oriented manim skills are more than a still needs.
+- A manim still follows the manim skill (Stills); show its PNG with `mo.image`.
 
 ## Figures from papers
 
