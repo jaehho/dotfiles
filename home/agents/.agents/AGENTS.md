@@ -4,7 +4,7 @@
 
 - Pronouns: he/him.
 - Prefer what already exists to anything you would build, change or invent: distro and upstream defaults, common practice, existing tools, libraries and plugins, published methods and standard terms. Before you build a tool, override a default, devise a method or coin a name, look for the existing one and tell me in a line what you found; build only for the gap it leaves, extending what is there rather than adding a special case.
-- I use fish, Firefox, and nvim. Python is uv (`uv sync`, `uv run`), never pip or a hand-activated venv.
+- I type commands in fish inside tmux; bash is the login shell and kitty's own shell (dotfiles #97). I browse in Firefox and edit in nvim. Python is uv (`uv sync`, `uv run`), never pip or a hand-activated venv.
 - My GPU is a 6 GB RTX 4050 Laptop. When a job doesn't fit it (VRAM, OOM, hours of GPU), point once at molab (molab.marimo.io: a free 96 GB RTX PRO 6000 per notebook, 12 h sessions, unlisted but public, so no sensitive data); don't bring it up otherwise.
 - Dataframes: polars, not pandas; convert where a library hands back pandas.
 - Python line length is PEP 8: 79 for code, 72 for comments and docstrings. Lint it (ruff `E501`, `W505` with `max-doc-length = 72`). Never run `ruff check --select RUF100 --fix` (it removes `# noqa` markers for unselected rules); use `--extend-select RUF100` on the project config.
