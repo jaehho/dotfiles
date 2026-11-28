@@ -14,7 +14,6 @@ Fly visual system and locomotion.
 - Paper notes live in Zotero.
 - Keep an eye out for translational opportunities: when a result or a method could carry over to another field (robotics, sensor fusion, machine learning, a disease model, a tool other labs could reuse), say so when you see it.
 - The 2026-10-15 field survey is `notes/field-survey-2026-10.md` (`~/tmp_research/` no longer exists; recheck its "Underway now" web claims before citing), and the research map is `notes/chiappe-gaps.md` (issues #71–#78). The snapshot 783 recompute is already met (`CONNECTIONS` matches Codex `connections_princeton_no_threshold`), while older cutoffs like `STRONG_SYN = 10` remain in older units (#18).
-- **Never raise `xe` engine `preempt_timeout_us`/`job_timeout_ms` under `/sys/class/drm/card0/...`:** raising them crashed Hyprland on a full GT reset (2026-10-12); run GPU-hang tests only in headless throwaway processes with default timeouts.
 - **Meeting-prep quizzes:** ask conceptual questions (what a quantity means, why a step exists, what changes under a different choice), never made-up arithmetic. Format feedback per question as **Q**, **Your answer**, **Feedback** with exact wording usable in the meeting, checking claims against the data when possible.
 
 ## Notebooks
