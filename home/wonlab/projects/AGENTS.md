@@ -14,7 +14,7 @@ You are an agent session on wonlab, the owner's home server, running as `jaeho` 
 
 - The writing repo (`~/projects/writing`) is edited on both machines: pull before working there and push after.
 - Never send mail from here; `gog` otherwise works as the global file says.
-- To test or screenshot the web app, use headless Chrome (`google-chrome --headless=new --remote-debugging-port=0 --user-data-dir=<scratch>`, port read from `<scratch>/DevToolsActivePort`); there is no display here. The `gui-testing` skill has the rest.
+- There is no display here: test or screenshot a web app in headless Chrome (`google-chrome` here), as the `gui-testing` skill says.
 
 ## Projects
 
