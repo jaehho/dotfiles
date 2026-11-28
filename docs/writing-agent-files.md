@@ -10,7 +10,7 @@ These are working rules we derived from the sources below.
 
 - Prefer a few fundamental rules to many specific ones, so each file reads plainly to a person. When an agent errs, find the general rule the mistake breaks and state or sharpen that one instead of adding a rule for the case, and do not add rules that guess at what might go wrong or be needed. The same holds for skills. Steps for one kind of task go in a skill.
 - One owner per rule. State it in one file. Other files point to it.
-- A test or linter owns any rule it can check. Prose states only what no check can see.
+- A test, linter or hook owns any rule it can check. Prose states only what no check can see. Hooks run only in Claude Code here, so a guard a hook backs (on uncommitted work, on the user's focus) keeps its line in an `AGENTS.md` for the other harnesses; a hook that only reminds, such as outside-edits' `@claude` handling, reaches Claude Code alone.
 - Put a rule where it loads at the right time:
   - The global `AGENTS.md` (`home/agents/.agents/AGENTS.md`, which each harness reads through a link in its own folder): every session of every harness.
   - A project's `AGENTS.md`: every session started in that project or a folder inside it, in every harness. A session started above it loads it only in Claude Code, once Claude reads, writes or edits a file there (a single-file `cat` counts). Codex and Antigravity never read past the repo root, so a session started in a nested repo misses its parent's file; Claude Code reads every `CLAUDE.md` above the folder it started in. A session started elsewhere (`~/dotfiles`, a sibling worktree) never loads it.
