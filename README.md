@@ -1,9 +1,6 @@
 # Dotfiles
 
-Git tracking for the dotfiles of one machine (Arch, Hyprland), part of
-which wonlab, the home server, uses too. Stow packages under `home/`;
-nothing else. No timers, no package list, no `/etc` installer, no
-wrapper commands besides `dotfiles-pull`.
+Git tracking for the dotfiles of one machine (Arch, Hyprland), part of which wonlab, the home server, uses too. Stow packages under `home/`; nothing else. No timers, no package list, no `/etc` installer, no wrapper commands besides `dotfiles-pull`.
 
 ## Layout
 
@@ -14,11 +11,9 @@ docs/   writing rules for agent files, GUI app colors, history/
 
 ## Day to day
 
-Linked files are already live. Edit under `home/` and the running tool
-sees the change.
+Linked files are already live. Edit under `home/` and the running tool sees the change.
 
-All commands run from `~/dotfiles`. `$P` below is a package name, or
-`$(ls home | grep -vx wonlab)` for all of them.
+All commands run from `~/dotfiles`. `$P` below is a package name, or `$(ls home | grep -vx wonlab)` for all of them.
 
 | Task | Command |
 |---|---|
@@ -27,8 +22,7 @@ All commands run from `~/dotfiles`. `$P` below is a package name, or
 | Drop links whose source file was deleted | `stow --no-folding -R -d home -t ~ $P` |
 | Move a live file into the repo | `mv ~/.config/x/y home/$P/.config/x/y`, then link the package |
 
-Do not use `stow --adopt` for the last one: it overwrites the repo copy
-with the live file.
+Do not use `stow --adopt` for the last one: it overwrites the repo copy with the live file.
 
 ## Restore after a reinstall
 
@@ -38,20 +32,16 @@ cd ~/dotfiles
 stow --no-folding -d home -t ~ $(ls home | grep -vx wonlab)
 ```
 
-Install tools with `pacman`. They are not tracked here (`pacman -Qqe` is
-the inventory).
+Install tools with `pacman`. They are not tracked here (`pacman -Qqe` is the inventory).
 
 One-offs inside packages:
 
 - `mime` — `mimeapps.list` is an absolute symlink (GLib safe-write).
-- `bash` — the login shell: `chsh -s /usr/bin/bash`. Its
-  `.bash_profile` starts Hyprland on tty1; fish runs inside tmux.
+- `bash` — the login shell: `chsh -s /usr/bin/bash`. Its `.bash_profile` starts Hyprland on tty1; fish runs inside tmux.
 - `tmux` — TPM is a git clone under `~/.tmux`.
 - `theme` — run `bat cache --build` after it lands.
-- `hypr` — user units (wallhelper-fetch, awatcher, …) are
-  `systemctl --user enable --now` the first time.
-- `ssh` — `~/.ssh/jump_pass` is a real file, not in the repo
-  (`chmod 600`); the config comment says how to create it.
+- `hypr` — user units (wallhelper-fetch, awatcher, …) are `systemctl --user enable --now` the first time.
+- `ssh` — `~/.ssh/jump_pass` is a real file, not in the repo (`chmod 600`); the config comment says how to create it.
 
 ## wonlab
 
@@ -73,12 +63,8 @@ Manage plugins and MCP servers in `~/.claude` with `/plugin` and `/mcp`. Own Cla
 
 ## Machine /etc tweaks
 
-Not in this repo. `etckeeper` versions `/etc` on the machine
-(`sudo etckeeper vcs status`). Changes older than that live in git
-history and the `gotcha` issues (keyd, DNS/resolved, nvidia, lid, udev
-wake).
+Not in this repo. `etckeeper` versions `/etc` on the machine (`sudo etckeeper vcs status`). Changes older than that live in git history and the `gotcha` issues (keyd, DNS/resolved, nvidia, lid, udev wake).
 
 ## Troubleshooting
 
-Known traps are GitHub issues labeled [`gotcha`](https://github.com/jaehho/dotfiles/issues?q=label%3Agotcha).
-Design choices are [`decision`](https://github.com/jaehho/dotfiles/issues?q=label%3Adecision).
+Known traps are GitHub issues labeled [`gotcha`](https://github.com/jaehho/dotfiles/issues?q=label%3Agotcha). Design choices are [`decision`](https://github.com/jaehho/dotfiles/issues?q=label%3Adecision).
