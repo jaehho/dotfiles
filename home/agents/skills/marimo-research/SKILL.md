@@ -93,8 +93,6 @@ abstraction) is the writing-functions skill.
 - marimo regenerates the file on save, so comments between cells and
   trailing comments in `with app.setup:` and `@app.function` bodies are lost.
   Put a comment on its own line inside a cell or function.
-- Show each fact as itself: a table, a figure, or `mo.md` with numbers
-  interpolated.
 - Show a table as `mo.ui.table(df, label="...")` with
   `selection=None`, never as a bare DataFrame at the end of a cell, so it
   carries a title wherever it is seen.
@@ -116,17 +114,7 @@ before you write or restructure it.
 
 ## Prose and names
 
-- Prose does not type a value the code defines or computes, the Discussion
-  included.
-  Name the constant (`MIN_COUNT`) or interpolate it with `mo.md(f"...")`, so
-  the text follows the data.
-  A count or share the code measures, an adjective that carries a value
-  ("thousands"), and a verdict that depends on them are values.
-  A sentence that gives a value per group, or the smallest and largest,
-  comes from a small function over the table, used by every such sentence.
-  Values stay typed where they are not the notebook's (a quote, a cited
-  threshold, the rows of a toy example) or where they count a fixed list
-  the notebook itself states ("the three strengths").
+- Show each fact as itself: a table, a figure, or `mo.md` with the value interpolated. Prose does not type a value the code defines or computes, the Discussion included: name the constant (`MIN_COUNT`) or interpolate it with `mo.md(f"...")`, so the text follows the data. A count or share the code measures, an adjective that carries a value ("thousands"), and a verdict that depends on them are values. A sentence that gives a value per group, or the smallest and largest, comes from a small function over the table, used by every such sentence. Values stay typed where they are not the notebook's (a quote, a cited threshold, the rows of a toy example) or where they count a fixed list the notebook itself states ("the three strengths").
 - Use the field's words: before naming a quantity, figure, method or filter, look for the name the field's papers use, and coin one only where none exists, giving its reason where it is defined. Keep one word per thing and one thing per word across prose, code names, column names and figure labels, so prose calls a table, function or variable by its name in the code, and check the terms already defined before adding one. Where a word has several senses (column, layer, depth), give the sense meant its own name where it first appears, and say which sources use which sense. Name the specific thing ("the left lobula", "the eye map's columns"), never a relative or a shorthand the reader has to resolve ("the other lobula", "the grid"), even one defined once; a thing defined in another notebook or section is named and linked there. Things of one kind share a naming scheme, so a name says what the thing is and how it relates to the others. Define each term once, where it first appears, in the terms of the notebook's audience, and say there where the notebook departs from the literature.
 - Define a variable in the cell where the prose first needs it, and say in
   the prose what each package function that cell calls does.
