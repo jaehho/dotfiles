@@ -12,6 +12,7 @@ context.
 
 These are working rules we derived from the sources below.
 
+- Prefer a few fundamental rules to many specific ones, so each file reads plainly to a person. When an agent errs, find the general rule the mistake breaks and state or sharpen that one instead of adding a rule for the case, and do not add rules that guess at what might go wrong or be needed. The same holds for skills. Steps for one kind of task go in a skill.
 - One owner per rule. State it in one file. Other files point to it.
 - A test or linter owns any rule it can check. Prose states only what no
   check can see.
@@ -24,13 +25,7 @@ These are working rules we derived from the sources below.
 - Keep a rule at its scope. Preferences for every project go in the global
   file. Facts about one project go in that project. A method that applies to
   several projects is a skill.
-- A rule earns a place only if following it is better, not merely
-  different. Keep facts Claude cannot infer, guards against a mistake
-  Claude would make, and the user's stated environment and decisions. Do
-  not add taste or format preferences framed as improvements,
-  restatements of default behavior, or rules another file owns. One
-  correction is not a rule: add it after it recurs, or ask. Before adding
-  a rule, look for one to merge it into or remove.
+- A rule earns a place only if a transcript shows an agent needed it or it guards against something irreversible. Keep facts an agent cannot infer and the user's stated environment and decisions. Do not add taste or format preferences framed as improvements, restatements of default behavior, or rules another file owns. Before adding a rule, look for one to merge it into or remove.
 - A commit that adds or changes a rule says why in its body: the
   project, date and mistake that prompted it, and the user's words that
   asked for it, quoted. One rule per commit, so each carries its own
