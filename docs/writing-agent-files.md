@@ -25,7 +25,7 @@ These are working rules we derived from the sources below.
 
 - Every harness loads it as context at the start of a session (the Principles say which files load when). It is not enforced configuration. Concrete, concise instructions (a command, a path, a name) are followed more consistently than vague ones (Claude Code docs); that is a reason to word a rule precisely, not to add rules for cases.
 - Claude Code (2.1.277 or later) reads `AGENTS.md` itself only when no project `CLAUDE.md` is in the working folder or above it. Here each `CLAUDE.md` is a link to the `AGENTS.md` beside it, so Claude Code reads the same file even where that support is off (before 2.1.277, the built-in plugin disabled, or the first session after an upgrade from 2.1.276 or earlier). Codex reads `AGENTS.md`, and `CLAUDE.md` only where `project_doc_fallback_filenames` names it. Antigravity reads `AGENTS.md` or `GEMINI.md`.
-- Target under 200 lines. `@path` imports load at launch, so they save no context.
+- No length target: the first Principle decides what stays. Limits to know: Claude Code's docs suggest under 200 lines; Codex stops adding project files once they reach 32 KiB together (`project_doc_max_bytes`); Antigravity truncates a rule file over 24,000 bytes, and its global and always-on rules share 20,000 tokens. Point to another file with a plain path and say when to read it: a Claude Code `@path` import loads at launch, so it saves no context, and other harnesses may not expand it.
 - Keep facts Claude cannot infer, rules Claude would break without, and pointers to other files.
 - Drop file-by-file descriptions, anything an agent can read in the code, long procedures (move those to a skill), and facts that change often.
 - Cut test (Claude Code docs): "Would removing this cause Claude to make mistakes? If not, cut it."
@@ -51,7 +51,7 @@ These are working rules we derived from the sources below.
 - The frontmatter has `name` and `description`. In every harness the agent starts with each skill's name and description and uses the description to decide when to load the body. Say what the skill does and when to use it, in the third person, with key terms first. The API caps the description at 1,024 characters. Claude Code cuts the description plus `when_to_use` at 1,536 characters in the skill listing. Codex fits the whole list into 2% of the context window (8,000 characters when it doesn't know the window) and shortens descriptions first when it overflows.
 - Claude Code's docs say Claude consults a skill only for tasks it cannot easily do alone, so a short, one-step request may not trigger a skill that matches it.
 - Each skill's description sits in context every session, in every harness. The body loads when the skill is invoked and stays in context. In Claude Code, compaction keeps the first 5,000 tokens of each invoked skill.
-- Keep SKILL.md under 500 lines. Move detail into files it links, one level deep: no reference file should link to another. Start a reference file longer than 100 lines with a table of contents. (The skill-creator guide says 300 lines.)
+- Keep in SKILL.md what most uses of the skill need, and move detail into files it links, one level deep: no reference file should link to another. Start a reference file longer than 100 lines with a table of contents. Anthropic's authoring guide gives 500 lines as an upper bound (its skill-creator says 300); Codex's skill-creator says a large upper bound is not a target.
 - Give each link a line that says what the file holds and when to read it.
 - Keep the body concise. State what to do. Add a short reason where a rule could be applied wrongly. The Claude Code docs say to state what to do rather than narrate why; the skill-creator guide says to explain why. This line is our reconciliation of the two, not a quote.
 - Match the detail to the risk. Give exact commands for fragile steps. Give a direction where judgment is needed.
@@ -79,6 +79,7 @@ These are working rules we derived from the sources below.
 - Codex, AGENTS.md: https://learn.chatgpt.com/docs/agent-configuration/agents-md (developers.openai.com/codex/guides/agents-md redirects there)
 - Codex, AGENTS.md discovery and trust in the source: https://github.com/openai/codex/blob/main/codex-rs/core/src/agents_md.rs
 - Codex, skills: https://learn.chatgpt.com/docs/build-skills
+- Codex skill-creator guide: https://github.com/openai/codex/blob/main/codex-rs/skills/src/assets/samples/skill-creator/SKILL.md
 - Antigravity, rules: https://antigravity.google/docs/rules
 - Antigravity, skills: https://antigravity.google/docs/skills
 - GitHub, About READMEs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
