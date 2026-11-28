@@ -181,12 +181,6 @@ Each method, step, filter and cutoff is cited to the paper or person it follows,
 
 Before you quote or cite a paper anywhere in a notebook, a table cell or a caption included, read `references/citations.md`: every quote takes the one format there.
 
-## Tests
-
-Doctests on package functions are the main test; pytest runs them.
-Before you write a rule in prose, check the project's test file. A rule that
-a test already checks needs only a pointer to the test.
-
 ## Before calling it done
 
 1. `marimo check --strict notebooks/` is clean and the project's tests pass.
