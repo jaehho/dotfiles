@@ -16,7 +16,7 @@ Stow packages under `home/` only: no timers, package manifests, apply scripts, `
 - Apps under `~/projects/` own their implementation. This repo owns their integration (hyprland.lua, Neovim lazy specs, stowed configs).
 - Notifications are the bar's own daemon (`quickshell/bar/Notifs.qml`, #90). There is no swaync; scripts go through `qs -c bar ipc call notifs`.
 - Hyprland's defaults place monitors (the catch-all rule in `hyprland.lua`). nwg-displays saves per-monitor rules to `~/.config/hypr/monitors.lua`, generated and untracked, keyed `desc:` (its use-desc setting). `screens.lua` only splits workspaces 1–9 into one block per monitor, left to right as placed; quick settings' Workspaces start here saves which display takes the first block per setup in `~/.config/hypr/screens_primary.lua` (generated, untracked). The scripts read the blocks back from `hyprctl workspacerules`, never recompute them. F1 opens nwg-displays for arrangement, resolution, scale, on/off and mirror. No layout daemon (#87).
-- Corner radii: 12px windows/containers, 8px nested controls, pill when fully round. A new surface picks from that scale.
+- A new surface takes its corner radii, spacing and type from `DESIGN.md` (in the shell, the tokens in `Theme.qml`).
 - Keybind sheet parses `hyprland.lua` comments and tmux `-N` notes. Label new binds. `hypr-settings-menu`'s table feeds the bar's quick settings (`--json`), and its IDs are also called by the bar's glyphs (`home/hypr/.config/quickshell/bar/`).
 
 ## Docs
