@@ -33,7 +33,6 @@ Fly visual system and locomotion.
 - Docstrings are numpydoc. Name no callers or notebooks (they go stale) and tell no project history (it goes in an issue).
 - Every public function has an example: a doctest on a small input with generic names. pytest runs it (`--doctest-modules`), so the example is the function's test, and `lab docs` shows it in the API reference. A function that reads a file takes its path as an argument (default: the `config` path), and its example writes a toy file to a temp folder. A function that calls the network or needs the real `data/` is listed in its module's `__doctest_skip__` (`conftest.py` skips those doctests), and its example shows real output from a run. Its logic is tested in `tests/` with `monkeypatch`, not by extra arguments.
 - A function that returns a figure (matplotlib, plotly, PNG bytes, or an HTML string) ends its example by binding it to `figure`, on an input that looks like data. `docs/api_figures.py` runs the example and embeds the result; it runs only examples that bind `figure`, so a `+SKIP` example that fetches is shown and never executed. Do not assert on the figure.
-- `lab.connectome.strength.CLASSIFIERS` holds the ways to call a partner strong, all with one signature. `config.CLASSIFIER` names the one notebooks use.
 
 ## Notes
 
