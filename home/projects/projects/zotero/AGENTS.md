@@ -18,4 +18,4 @@ Project-scoped in `.mcp.json`; talks Firefox RDP to the **test instance only** (
 
 ## Gotchas
 
-Shared Zotero 10 install, API, and live-test traps are closed `gotcha` issues here: `gh issue list -R jaehho/zotero --label gotcha --state all --search <term>`. Plugin-specific ones live in each plugin's repo. Reopen one that recurs; file new traps there, not in files.
+Shared Zotero traps (install, API, live tests) are `gotcha` issues in jaehho/zotero; a plugin's own are in its repo.
