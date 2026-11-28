@@ -13,7 +13,3 @@ The data side of the bar's dash panel (dotfiles `home/hypr/.config/quickshell/ba
 - OpenRouter `/activity` needs `OPENROUTER_MANAGEMENT_KEY` in `~/.config/openrouter.env`; without it only `/key` totals exist.
 - In `~/.config/dash/prefs`: `SHOW_SCOPED_QUOTAS=1` shows the Opus/Sonnet weekly rows (always archived in `claude_limits.scoped`); `IGNORE_FAILED=unit,unit` hides units that fail on every normal day so a new failure is the first red thing.
 - `ccusage` must be on PATH (npm global). Cost figures are list-price equivalents; the real Max constraint is the rate-limit percentages.
-
-## Issues
-
-Read the relevant `gotcha` issues (`gh issue list --label gotcha --state all`) before touching hyprland dispatch, env gates or Process restarts. Decisions use label `decision`. Headline: dispatch via `hl.dsp.*` only (#5).
