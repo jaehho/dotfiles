@@ -24,7 +24,7 @@ A new question starts as an exploration, not a notebook.
 3. Build the notebook a section at a time: write one section, show its
    rendered output, and wait for the user before the next, unless they
    ask for the whole notebook. Restructure an existing notebook the same
-   way. A function moves into the package when a notebook cell needs it.
+   way.
    The user's `@claude` comments in a notebook (the outside-edits hook
    lists them) are each addressed, taken out once the point is in the
    text, and answered in the reply, a question included.
@@ -51,15 +51,7 @@ background; read `references/primer-notebook.md` before you write one.
 A notebook's title names its subject, as its file name does, and is not
 a question.
 
-Shared code is an installable package of regular Python modules, one per
-concern and named for it, never a catch-all `helpers`; its subpackages
-mirror the notebook folders.
-Notebooks import the package and never each other.
-Anything shared (a module, a function, a data file's section of a data
-notebook) lives at the closest common parent of everything that uses
-it, and moves up when a user outside that folder appears.
-Network fetches live in fetch modules, the only writers of data files,
-and loaders in separate modules of pure readers.
+Shared code is an installable package of regular Python modules, one per concern and named for it, never a catch-all `helpers`; its subpackages mirror the notebook folders. Notebooks import the package and never each other. Anything shared (a module, a function, a data file's section of a data notebook) lives at the closest common parent of everything that uses it, and moves up when a user outside that folder appears: a function one notebook uses stays in that notebook and calls the package. Network fetches live in fetch modules, the only writers of data files, and loaders in separate modules of pure readers.
 
 - A constant sits where the notebook introduces it, not in the setup cell, and a knob used by one notebook stays in that notebook. A fact about a data source sits with the source in the project's config, read from the data where the data carries it. A value from a paper sits beside its quote. A setting sits next to the first cell that uses it, since a setting usually tunes several. Its comment says where the value comes from. An `@app.function` sees only the setup cell, so it takes such a value as an argument.
 - Opening or batch-running a notebook never fetches.
@@ -111,12 +103,6 @@ Make it an `@app.function` only when it is used from more than one place:
 two cells, another function, another notebook, or a test that guards it.
 Loop over cases inside one cell rather than writing a function to call once
 per case, and inline a function that stops being reused.
-
-Where a shared function lives follows the project's rules.
-A function written for one notebook stays in it and calls the package.
-A package function takes columns, thresholds, and labels as arguments,
-so its signature says what it does.
-Docstrings and doctests follow the project's rules.
 
 A function that fetches runs on one small input behind a run button.
 
