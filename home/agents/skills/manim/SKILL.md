@@ -58,7 +58,7 @@ For a diagram in a notebook or a figure, look for a helper the project already h
 
 ## Code
 
-- One class per scene, named for what it shows. Keep colors, sizes, run times and camera poses as named constants in one place, and take colors from the project's palette, not from manim's `RED` and `BLUE`, unless asked.
+- One class per scene, named for what it shows. Keep colors, sizes, run times and camera poses as named constants in one place, and take every color from the project's palette, so renders match its figures and diagrams, not from manim's constants or a library's color set.
 - Lay out with `VGroup`, `arrange`, `next_to`, and `to_edge`. Use coordinates for anchors only.
 - `Text` is for words (any font, no LaTeX). `MathTex` is for math. `MarkupText` needs `&amp;`, `&lt;`, and `&gt;` escapes. `Text(width=...)` scales the text to that width; it does not wrap it.
 - `Transform(a, b)` changes `a` into a copy of `b`; `b` is not in the scene. Use `ReplacementTransform` when you keep using `b`.
