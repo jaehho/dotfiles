@@ -175,12 +175,11 @@ If a display only restates a line of dataframe code, use prose.
 
 ## Citations
 
-Every fact the notebook states, background sentences included, is cited
-or computed in the notebook; a fact that is neither is cut.
-Each method says where it comes from: the paper or person it follows,
-cited, or that it is new here. An existing method goes by its standard
-name where it has one (Prose and names).
-Before you cite a claim from the literature, read `references/citations.md`.
+Every fact the notebook states, background sentences and table cells included, is cited or computed in the notebook; a fact that is neither is cut.
+
+Each method, step, filter and cutoff is cited to the paper or person it follows, or its motivation is stated where it is introduced; one with neither is dropped, not labelled as new. Look for an existing method in the field's papers before designing one, and call it by its standard name (Prose and names).
+
+Before you quote or cite a paper anywhere in a notebook, a table cell or a caption included, read `references/citations.md`: every quote takes the one format there.
 
 ## Tests
 
