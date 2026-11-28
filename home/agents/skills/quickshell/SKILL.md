@@ -1,6 +1,6 @@
 ---
 name: quickshell
-description: Writes, reloads, restarts and captures Quickshell (QML) shells on this machine, the dotfiles bar (with its dash panel) and polkit prompt. Use when editing a .qml file for Quickshell, restarting or debugging a quickshell instance, reading its log, or capturing one without taking the user's focus.
+description: Writes, reloads, restarts, rebuilds and captures Quickshell (QML) shells on this machine, the dotfiles bar (with its dash panel), the polkit prompt and the lock screen. Use when editing a .qml file for Quickshell, restarting or debugging a quickshell instance, reading its log, rebuilding it after a Qt update (the pacman hook's quickshell compatibility warning), or capturing one without taking the user's focus.
 ---
 
 # Quickshell
