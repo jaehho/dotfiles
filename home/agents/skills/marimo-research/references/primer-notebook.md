@@ -9,7 +9,7 @@ A primer explains one subject from the literature: a method, a dataset,
 or the papers a question builds on. It lets a question notebook keep its
 background to a few sentences, and it lets someone new to the subject
 follow it without a session. It is a reference notebook: present tense,
-no question, no new analysis. Name it `primer_<subject>.py`. It goes in
+no question, no new analysis. It goes in
 the closest common folder above the notebooks that link to it; until one
 links to it, in the area folder of its subject (ask when that is
 unclear), moving down when its readers appear. Like a data notebook, it

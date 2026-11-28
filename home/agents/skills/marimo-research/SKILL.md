@@ -29,18 +29,7 @@ A new question starts as an exploration, not a notebook.
 
 ## Layout
 
-Notebooks are grouped by analysis. An analysis's folder holds its main
-notebook, named for the folder (`retinotopy/retinotopy.py`), its data
-notebook (`data.py`), and its children; a child with children of its
-own gets a folder inside. The path carries the lineage, so a child's
-name does not repeat its parent's.
-Name notebooks by role, one per question, without stage numbers. A prefix
-per role is fine (`fig_` for notebooks that write figures, `tool_` for
-debugging). A primer (`primer_<subject>.py`) explains a subject from the
-literature that question notebooks link to instead of carrying a long
-background; read `references/primer-notebook.md` before you write one.
-A notebook's title names its subject, as its file name does, and is not
-a question.
+Notebooks are grouped by analysis: an analysis's folder holds its main notebook, its data notebook and its children, and a child with children of its own gets a folder inside, so the path carries the lineage and a child's name does not repeat its parent's. The project names the files. One notebook per question, without stage numbers; its title names its subject, as its file name does, and is not a question. A primer explains a subject from the literature so that question notebooks link to it instead of carrying a long background; read `references/primer-notebook.md` before you write one.
 
 Shared code is an installable package of regular Python modules, one per concern and named for it, never a catch-all `helpers`; its subpackages mirror the notebook folders. Notebooks import the package and never each other. Anything shared (a module, a function, a data file's section of a data notebook) lives at the closest common parent of everything that uses it, and moves up when a user outside that folder appears: a function one notebook uses stays in that notebook and calls the package. Network fetches live in fetch modules, the only writers of data files, and loaders in separate modules of pure readers.
 
@@ -63,8 +52,7 @@ Shared code is an installable package of regular Python modules, one per concern
   delete the folder `marimo cache dir` prints). A hit skips the block's
   side effects, so saving a figure or printing stays outside it.
   The cache folder is not committed.
-- Every role except the question notebooks is a reference: present tense,
-  no discussion of results.
+- Every notebook except a question notebook is a reference: present tense, no discussion of results.
 
 ## Data
 
