@@ -9,7 +9,7 @@ Stow packages under `home/` only: no timers, package manifests, apply scripts, `
 
 ## Ownership
 
-- One machine (omnibook, Arch). wonlab, the home server, only uses part of it (#95): it stows `tmux`, `nvim`, `fish`, `git`, `theme`, `agents`, `claude` and the `wonlab` package, which never gets stowed here. Either machine edits, commits and pushes. No per-host or per-distro branches or guards: a file only wonlab needs goes in `home/wonlab/`.
+- One machine (omnibook, Arch). wonlab, the home server, stows only part of it (#95): the packages `dotfiles_packages` names in `home/wonlab/.config/fish/conf.d/wonlab.fish`, among them the `wonlab` package, which never gets stowed here. No per-host or per-distro branches or guards: a file only wonlab needs goes in `home/wonlab/`.
 - Scripts: `home/bin` for terminal tools, `home/laptop` for desktop helpers, `home/hypr` for compositor glue.
 - When editing `home/hypr/**`, read `.claude/rules/hyprland.md` first; when editing `home/hypr/.config/quickshell/bar/Dash*.qml`, read `.claude/rules/dash-panel.md` first.
 - Audio clarity: label PipeWire nodes at the source (`node.description`/`media.name`), run device processing inside the device node, and de-emphasize unplugged devices rather than hiding nodes with filters.
