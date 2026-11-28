@@ -86,10 +86,7 @@ abstraction) is the writing-functions skill.
 
 ## marimo mechanics
 
-- Imports go in `with app.setup:`, which may not reference any other
-  cell's variables.
-- Cell-local temporaries, loop variables included, are `_`-prefixed.
-  Never define the same public name in two cells.
+- Imports go in `with app.setup:`, and cell-local temporaries, loop variables included, are `_`-prefixed; `marimo check --strict` (Before calling it done) catches a name defined in two cells and a setup cell that reads another cell.
 - Never mutate an object another cell defined; marimo does not rerun
   dependents on mutation.
   Build a new value under a new name.
