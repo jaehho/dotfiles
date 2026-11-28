@@ -27,5 +27,5 @@ vim.keymap.set('n', '<leader>gw', function() require('config.worktrees').pick() 
 -- Zotero annotation → markdown blockquote at cursor (stock local API :23119)
 vim.keymap.set('n', '<leader>zq', function() require('zotero_quotes').pick() end, { desc = 'Zotero Quote' })
 
--- Claude Code memory and CLAUDE.md files across projects (<c-x> deletes, <c-g> toggles full-text grep)
+-- Agent files (AGENTS.md, CLAUDE.md, local ones) and Claude Code memory across projects (<c-x> deletes, <c-g> toggles full-text grep)
 vim.api.nvim_create_user_command('ClaudeMemory', function() require('claude_memory').pick() end, {})
