@@ -1,4 +1,4 @@
-# Writing agent files, rules, skills, and READMEs
+# Writing agent files, rules, skills, hooks, and READMEs
 
 Claude Code checked 2026-10-09, its `AGENTS.md` support 2026-11-28; Codex and Antigravity checked 2026-11-28 (their docs, and Codex's source on main; installed Codex is 0.172.0). These tools change, so recheck the sources at the end before you rely on a number here.
 
@@ -60,6 +60,7 @@ These are working rules we derived from the sources below.
 ## Hooks
 
 - Hooks (Claude Code's, in `home/claude/.claude/hooks/`, wired by `settings.json`) inform and never block or hold up a turn, except a guard for something the global `AGENTS.md` says never to do, as `playwright-guard.py` keeps a browser from taking the user's focus.
+- A hook answers fast and reports only what is new, naming the right author. One that waits on a hung program holds up every turn, and standing findings repeated after every edit, or a change blamed on the user that a subagent or a stow link made, teach agents to ignore it.
 
 ## READMEs
 
@@ -74,6 +75,7 @@ These are working rules we derived from the sources below.
 - Claude Code, AGENTS.md support: https://code.claude.com/docs/en/memory#agents-md
 - Claude Code, best practices: https://code.claude.com/docs/en/best-practices
 - Claude Code, skills: https://code.claude.com/docs/en/skills
+- Claude Code, hooks: https://code.claude.com/docs/en/hooks
 - Agent skills, authoring best practices: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 - skill-creator guide (Anthropic plugin; local copy at `~/.claude/plugins/marketplaces/claude-plugins-official/plugins/skill-creator/skills/skill-creator/SKILL.md`)
 - Codex, AGENTS.md: https://learn.chatgpt.com/docs/agent-configuration/agents-md (developers.openai.com/codex/guides/agents-md redirects there)
