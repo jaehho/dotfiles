@@ -14,8 +14,6 @@ The working tree holds live publication work only. Nothing finished is kept in i
 
 ## Code
 
-Notebooks and scripts import `from nfe.<module> import …`; module purpose is in each docstring. Run `uv sync` after pulling.
-
 - Marimo: `_`-prefixed names are cell-private; shared values use plain names. Keep the module docstring on one line so `import marimo` lands in the first 512 bytes. Notebooks derive `root` from `Path(__file__).resolve()` so figures land in `<repo>/figures/`; fix the parent depth when moving one.
 - The Merk 2022 STN-LFP corpus is not vendored: `nfe.lfp.dataset_root()` reads `$NFE_LFP_ROOT`, else `~/data/merk2022` (`doi:10.7910/DVN/IO2FLM`).
 - Typst `//` comments hold derivation notes, Razavi references, and verification thoughts.
