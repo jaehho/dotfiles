@@ -6,7 +6,7 @@ The data side of the bar's dash panel (dotfiles `home/hypr/.config/quickshell/ba
 
 - `bin/dash-data board` is cached 30 s in /tmp; don't trust it as "now" when verifying. Tests: `uv run --no-project --with pytest pytest tests`
 - `dash-llm` reads the Claude Code OAuth token (`~/.claude/.credentials.json`) read-only; Claude Code owns refresh, so an expired token skips until the next local CC run. The statusline hook (dotfiles `home/claude/.claude/hooks/statusline.js`) never sees burn from other machines.
-- State is `~/.local/state/dash/state.db`, the long-term archive (OpenRouter keeps 30 days, Claude Code deletes transcripts after 30).
+- State is `~/.local/state/dash/state.db`, the long-term archive (OpenRouter keeps 30 days).
 
 ## Data-quality keys
 
