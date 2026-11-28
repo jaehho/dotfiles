@@ -5,11 +5,9 @@ description: Rules for writing or editing marimo notebooks used for scientific o
 
 # Research marimo notebooks
 
-Notebooks are the lab record.
-Every number traces to code, a data file, and a stated choice.
-Project facts (layout, datasets, ids, thresholds, palette) belong to the
-project. Read its `AGENTS.md` / `CLAUDE.md` and `.claude/rules/` first. Where they differ
-from this skill, follow the project.
+Notebooks are the lab record. Every number traces to code, a data file or a cited source, and every choice to a stated reason. Each thing has one source that the rest refers to: a constant is defined once and named, never restated as a path, id or threshold; a file is read in one cell and passed on; a kind of chart is drawn one way, exports included; a range or limit is derived from the data rather than typed. A second copy drifts.
+
+Project facts (layout, file names, datasets, ids, thresholds, palette) belong to the project: read its `AGENTS.md` and `.claude/rules/` first, and where they differ from this skill, follow the project.
 
 ## A new question: explore, then build
 
@@ -71,15 +69,7 @@ it, and moves up when a user outside that folder appears.
 Network fetches live in fetch modules, the only writers of data files,
 and loaders in separate modules of pure readers.
 
-- A constant is defined once; reference the symbol, never restate a path,
-  id, or threshold. A knob used by one notebook stays in that notebook.
-- A constant sits where the notebook introduces it, not in the setup
-  cell. A fact about a data source sits with the source in the project's
-  config, read from the data where the data carries it. A value from a
-  paper sits beside its quote. A setting sits next to the first cell
-  that uses it, since a setting usually tunes several. Its comment says
-  where the value comes from. An `@app.function` sees only the setup
-  cell, so it takes such a value as an argument.
+- A constant sits where the notebook introduces it, not in the setup cell, and a knob used by one notebook stays in that notebook. A fact about a data source sits with the source in the project's config, read from the data where the data carries it. A value from a paper sits beside its quote. A setting sits next to the first cell that uses it, since a setting usually tunes several. Its comment says where the value comes from. An `@app.function` sees only the setup cell, so it takes such a value as an argument.
 - Opening or batch-running a notebook never fetches.
   A cell that fetches sits behind `mo.ui.run_button`;
   secrets come from the environment.
@@ -153,7 +143,6 @@ abstraction) is the writing-functions skill.
 - marimo regenerates the file on save, so comments between cells and
   trailing comments in `with app.setup:` and `@app.function` bodies are lost.
   Put a comment on its own line inside a cell or function.
-- Read each file in one cell and pass the variable on.
 - Show each fact as itself: a table, a figure, or `mo.md` with numbers
   interpolated.
 - Show a table as `mo.ui.table(df, label="...")` with
@@ -241,10 +230,7 @@ before you write or restructure it.
   One color per category, the same in every figure.
 - Draw distributions, comparisons, and fits on the data;
   keep tables for exact values a reader will look up.
-- Axis limits follow the data.
-  Show groups side by side; a dropdown that shows one group at a time hides
-  the comparison. A slider or dropdown fits only where changing a
-  parameter is the lesson (a noise level, a sample size).
+- Show groups side by side; a dropdown that shows one group at a time hides the comparison. A slider or dropdown fits only where changing a parameter is the lesson (a noise level, a sample size).
 - Before drawing a schematic or describing a published result, look for
   the paper's own figure, and show it where it serves the point (the
   figures reference says when its license matters).
