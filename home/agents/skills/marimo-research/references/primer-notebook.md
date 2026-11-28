@@ -13,9 +13,9 @@ A primer explains one subject from the literature: a method, a dataset, or the p
 
 ## Figures
 
-- The papers' own figures come first, from their best copy and credited (SKILL.md, Figures).
+- The papers' own figures come first, from their best copy and credited (SKILL.md, Figures, and its figures reference).
 - Draw a figure only where no paper has one, or where another view of the same thing helps: the lab's data through the paper's method, two papers' figures side by side, a quantity a paper gives only in a table.
-- A diagram follows the schematics rules (SKILL.md, Figures). Its few made-up units are a diagram, not a toy example.
+- A diagram follows the schematics rules (SKILL.md, Figures, and its figures reference). Its few made-up units are a diagram, not a toy example.
 
 ## Toy examples
 
