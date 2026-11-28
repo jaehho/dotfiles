@@ -5,8 +5,7 @@ Open Claude at **this directory** (`~/projects/zotero`) for all Zotero plugin wo
 ## Shared rules
 
 - Before handoff/commit: run that repo's `make check` (or `make test` if it has no live suite). Unit tests alone are not enough for plugin UI/API work. The live suite is the gate; the zotero-dev MCP is a probe for interactive debugging and does not replace it.
-- Live Zotero tests use an **isolated** profile+data (`~/.local/share/citegraph-test`, `-profile`/`-datadir`/`-no-remote`). Never overwrite the user's installed plugin or kill their running Zotero.
-- No focus steal: park the test window on a silent Hyprland workspace via `hyprctl eval` + `hl.window_rule` (`workspace = name:… silent`, `no_initial_focus`, `render_unfocused`). Capture inside the app; grim cannot see hidden workspaces.
+- Live Zotero tests use an **isolated** profile+data (`~/.local/share/citegraph-test`, `-profile`/`-datadir`/`-no-remote`), and the test window is parked off the user's screen as the gui-testing skill says. Never overwrite the user's installed plugin or kill their running Zotero.
 - Release: `make release` in the plugin repo (tag + GitHub XPI + updates.json). Zotero auto-updates from `releases/latest/download/updates.json`. Side-loading an XPI into `extensions/` is not a release.
 
 ## zotero-dev MCP
