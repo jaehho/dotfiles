@@ -13,9 +13,6 @@ shape (a heading, a file name, a size) stay in the notebook or the
 project's `AGENTS.md`.
 Before adding a rule, look for one to merge it into, or to remove.
 
-- When the user leaves a comment inside a notebook, treat it as an
-  instruction: address it, apply the same fix to the rest of the notebook
-  past the last comment, and delete the comment.
 - When the user suggests a change to one notebook, make it, then decide
   whether it passes the test above.
   If it does, end the reply by offering the skill change as exact text,

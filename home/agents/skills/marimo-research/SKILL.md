@@ -25,9 +25,6 @@ A new question starts as an exploration, not a notebook.
    rendered output, and wait for the user before the next, unless they
    ask for more at once. Restructure an existing notebook the same
    way.
-   The user's `@claude` comments in a notebook (the outside-edits hook
-   lists them) are each addressed, taken out once the point is in the
-   text, and answered in the reply, a question included.
    The parts that frame the question (question, background, expectations) are offered in the reply before the first analysis section, and the parts that interpret the results (discussion, limitations, open questions) are offered in the reply, drafted from the rendered output; each goes into the notebook only when the user takes it. Without them, a notebook opens with its title and a line on what it shows.
 
 ## Layout
