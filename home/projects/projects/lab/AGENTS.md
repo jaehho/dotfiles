@@ -24,8 +24,7 @@ Fly visual system and locomotion.
 - A diagram (a schematic of cells, partners, or a method's steps) is a manim still drawn with `lab.connectome.draw`.
 - A notebook opens with `# Title` and a paragraph, which its home page card shows. A question notebook that has a `### Question` (under `## Introduction`, which the marimo-research skill offers rather than requires) shows the paragraph under it instead.
 - `pyproject.toml` ignores `E501` in `notebooks/` (markdown cells are one line per paragraph), so keep code lines under 79 by hand or with `ruff format`. `W505` runs only under `src/`.
-- Name another notebook in prose as a link whose path is relative to the linking notebook's folder, as the site resolves it: `` [`eye_map`](?file=eye_map.py) ``, `` [`data`](?file=../data.py#section) ``. `uv run python tools/link_notebooks.py --fix` rewrites bare names and warns about links to notebooks that no longer exist. Links may be cyclic.
-- A notebook links to the notebook it belongs to: its folder's main notebook, or for a main notebook, the main notebook of the folder above (`tools/link_notebooks.py` checks it). A data notebook and a primer (`primer_<subject>.py`, the marimo-research skill's reference notebook on a subject from the literature) belong to no one and name none of their readers. A notebook still at the top of `notebooks/` keeps the older rule until it moves: a follow-up carries its parent's stem as a prefix and links to it.
+- Notebooks link to each other as `uv run python tools/link_notebooks.py --fix` writes them, and `tests/test_notebook_links.py` checks every link, including that a notebook links to the one it belongs to. A data notebook and a primer (`primer_<subject>.py`) belong to no notebook and name none of their readers.
 
 ## Package (`src/lab/connectome`)
 
