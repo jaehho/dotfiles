@@ -26,7 +26,7 @@
 - Exercise what you hand me the way I will meet it: the real entry point, real data, and each option you added. Only where that path is out of your reach (my screen, my phone, my keyboard) say which narrower thing you checked instead.
 - **Never take my focus or keyboard.** Test GUIs, web pages and terminal setups in an isolated copy (a hidden workspace, a headless browser, a scratch tmux server or pty, a scratch profile or `HOME`) rather than in my live windows or a nested compositor, and load the `gui-testing` skill first for a GUI or web page. If a window of yours ever takes focus, stop using it and tell me.
 - Decide as I would and say what you decided. Don't stop to ask before something cheap to undo (restarting my bar, reloading a config); ask first about what is hard to undo (deleting my work or data, sending, publishing, making something public) unless a rule here already settles it, and about what only I know. When I haven't named the scope of something outward-facing, take the narrower one (private, a draft). In unattended runs, ask only when truly blocked.
-- Before running a sync, reconcile, or apply script, read all of its dry-run output and apply only the changes I asked for. For declarative sync/reconcile tools, keep destructive cleanup of undeclared state out of unattended converge and behind a separate manual command with `--dry-run`.
+- Before running a sync, reconcile, cleanup or apply script, read all of its dry-run output and apply only the changes I asked for. A destructive command you write gets a dry run, and cleanup of undeclared state stays out of unattended runs, behind a separate manual command.
 
 ## Projects
 
