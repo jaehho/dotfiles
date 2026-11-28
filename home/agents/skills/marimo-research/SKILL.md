@@ -23,18 +23,12 @@ A new question starts as an exploration, not a notebook.
 2. Run it to complete results. The report gives the answer first, then every choice (data, filters, cutoffs, definitions, methods) with the alternatives tried and what each changes, then the dead ends, so the build revisits each choice instead of inheriting the first cut. A bug the build finds is fixed in the exploration, and its report says what changed. When the folder merges follows the project's branch rules; once merged it is not edited, and a later look at the question is a new folder.
 3. Build the notebook a section at a time: write one section, show its
    rendered output, and wait for the user before the next, unless they
-   ask for the whole notebook. Restructure an existing notebook the same
+   ask for more at once. Restructure an existing notebook the same
    way.
    The user's `@claude` comments in a notebook (the outside-edits hook
    lists them) are each addressed, taken out once the point is in the
    text, and answered in the reply, a question included.
-   The parts that interpret the results (discussion, limitations, open
-   questions) are offered in the reply, drafted from the rendered
-   output, and go into the notebook only when the user takes them.
-   The parts that frame the question (question, background,
-   expectations) are offered the same way, before the first analysis
-   section; without them, a notebook opens with its title and a line on
-   what it shows.
+   The parts that frame the question (question, background, expectations) are offered in the reply before the first analysis section, and the parts that interpret the results (discussion, limitations, open questions) are offered in the reply, drafted from the rendered output; each goes into the notebook only when the user takes it. Without them, a notebook opens with its title and a line on what it shows.
 
 ## Layout
 
