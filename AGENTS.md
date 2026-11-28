@@ -14,7 +14,6 @@ Stow packages under `home/` only: no timers, package manifests, apply scripts, `
 - When editing `home/hypr/**`, read `.claude/rules/hyprland.md` first; when editing `home/hypr/.config/quickshell/bar/Dash*.qml`, read `.claude/rules/dash-panel.md` first.
 - Audio: label PipeWire nodes at the source (`node.description`/`media.name`), and dim unplugged devices rather than hiding nodes with filters.
 - Apps under `~/projects/` own their implementation. This repo owns their integration (hyprland.lua, Neovim lazy specs, stowed configs).
-- Notifications are the bar's own daemon (`quickshell/bar/Notifs.qml`, #90, which replaced swaync): scripts send with `notify-send` and control it (do-not-disturb, the panel) with `qs -c bar ipc call notifs`.
 - A new surface takes its corner radii, spacing and type from `DESIGN.md` (in the shell, the tokens in `Theme.qml`).
 - The keybind sheet labels a `hyprland.lua` bind by its trailing `--` comment and a tmux bind by its `-N` note; give every new bind one (an unlabeled Hyprland bind shows under "Unfiled").
 
