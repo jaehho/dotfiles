@@ -21,4 +21,4 @@ Stow packages under `home/` only: no timers, package manifests, apply scripts, `
 
 ## Docs
 
-- Long investigations: `docs/history/`. Issues take precedence. The `gotcha`/`decision` search rules are in the global file.
+- Long investigations: `docs/history/`. Issues take precedence.
