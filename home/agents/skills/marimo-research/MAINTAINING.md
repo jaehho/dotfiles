@@ -2,16 +2,9 @@
 
 The agent does not load this file: SKILL.md does not link it.
 
-Size: keep SKILL.md under 500 lines; the core aims for about 200. Move
-detail into `references/`, link each file from SKILL.md with a line that
-says when to read it, and keep references one level deep.
+The general rules for writing skills are in the dotfiles guide that the global `AGENTS.md` points to; this file holds only what is particular to this skill.
 
-A rule earns a place here only if a research notebook on any topic is
-better for it, not merely different.
-A one-off preference, a data-specific fix, a tool or palette choice, and a
-shape (a heading, a file name, a size) stay in the notebook or the
-project's `AGENTS.md`.
-Before adding a rule, look for one to merge it into, or to remove.
+A rule earns a place in this skill only if a research notebook on any topic, in any field, is better for it, not merely different. A one-off preference, a data-specific fix, a palette or a tool chosen for one project's data, and a shape (a heading, a file name, a size) stay in the notebook or the project's `AGENTS.md`, and examples use generic data.
 
 - When the user suggests a change to one notebook, make it, then decide
   whether it passes the test above.
@@ -19,7 +12,6 @@ Before adding a rule, look for one to merge it into, or to remove.
   naming the section.
   Do not edit the skill until the user agrees, unless they asked for the
   skill change directly.
-- Keep the skill domain-neutral: examples use generic data.
 - Edit the stow target `~/dotfiles/home/agents/skills/marimo-research/`
   (not the `~/.claude` symlink) and commit in `~/dotfiles` with only the
   skill's files staged.
