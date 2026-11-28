@@ -15,8 +15,6 @@ process.stdin.on('end', () => {
   clearTimeout(timeout);
   try {
     const data = JSON.parse(input);
-    // Cursor shape (DECSCUSR) is written by statusline.sh before this
-    // script starts — node cold-start was adding visible lag.
     const dim = '\x1b[2m';
     const rst = '\x1b[0m';
     const modelId = data.model?.id || '';
