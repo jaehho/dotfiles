@@ -2,7 +2,8 @@
 # Claude Code notifications.
 #
 # Hook mode (stdin JSON): Stop and Notification -> notify-send, with source
-# window/tmux pane carried as hints.
+# window/tmux pane carried as hints; Notification, UserPromptSubmit and Stop
+# also go to ome's /hooks/session (post_to_ome), when its token is there.
 # Focus mode (`notify.sh focus <window> <socket> <pane>`, run by the bar's
 # notification daemon on a click, Notifs.qml `hook`): focus that source.
 # Watch mode (`notify.sh watch ...`, started detached by hook mode): close
@@ -163,6 +164,34 @@ fi
 
 INPUT=$(cat)
 EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
+
+# ── ome: a push when a session waits on the owner (ome#21 step 4) ───────────
+# Posts this session's hook event to ome's /hooks/session, which starts a
+# waiting episode on a Notification that needs the owner, pushes once, and
+# ends it on the next UserPromptSubmit or Stop. In the background with a 2 s
+# timeout, so it never holds the hook; its answer is ignored (inform-only).
+# The bearer token lives outside dotfiles, in each host's
+# ~/.config/ome/session-hook.token; without it nothing is posted. The token
+# goes to curl as a header file, never on its command line.
+post_to_ome() {
+  local token_file="$HOME/.config/ome/session-hook.token" token body
+  [[ -r "$token_file" ]] || return 0
+  token=$(<"$token_file")
+  body=$(jq -c --arg host "$(uname -n)" \
+    '{host: $host, session_id, hook_event_name, notification_type, title,
+      message, cwd}' <<<"$INPUT") || return 0
+  curl -s -m 2 -o /dev/null -X POST \
+    "${OME_SESSION_HOOK_URL:-https://ome.jaehho.com/hooks/session}" \
+    -H @<(printf 'Authorization: Bearer %s\n' "$token") \
+    -H 'Content-Type: application/json' --data-binary "$body" || true
+}
+case "$EVENT" in
+  Notification|UserPromptSubmit|Stop)
+    (post_to_ome &) >/dev/null 2>&1
+    ;;
+esac
+# UserPromptSubmit is only ome's: no toast for it.
+[[ "$EVENT" == UserPromptSubmit ]] && exit 0
 
 truncate() {
   local text="$1" max="${2:-200}"
