@@ -54,9 +54,7 @@ a question.
 Shared code is an installable package of regular Python modules, one per concern and named for it, never a catch-all `helpers`; its subpackages mirror the notebook folders. Notebooks import the package and never each other. Anything shared (a module, a function, a data file's section of a data notebook) lives at the closest common parent of everything that uses it, and moves up when a user outside that folder appears: a function one notebook uses stays in that notebook and calls the package. Network fetches live in fetch modules, the only writers of data files, and loaders in separate modules of pure readers.
 
 - A constant sits where the notebook introduces it, not in the setup cell, and a knob used by one notebook stays in that notebook. A fact about a data source sits with the source in the project's config, read from the data where the data carries it. A value from a paper sits beside its quote. A setting sits next to the first cell that uses it, since a setting usually tunes several. Its comment says where the value comes from. An `@app.function` sees only the setup cell, so it takes such a value as an argument.
-- Opening or batch-running a notebook never fetches.
-  A cell that fetches sits behind `mo.ui.run_button`;
-  secrets come from the environment.
+- Opening or batch-running a notebook never fetches. A cell that fetches sits behind `mo.ui.run_button` and runs first on one small input; secrets come from the environment.
 - A step that takes more than about a minute runs outside the notebook:
   package code, run by a command (a make target, or the project's own
   CLI), writes its results to files, and the notebook reads them to
@@ -103,8 +101,6 @@ Make it an `@app.function` only when it is used from more than one place:
 two cells, another function, another notebook, or a test that guards it.
 Loop over cases inside one cell rather than writing a function to call once
 per case, and inline a function that stops being reused.
-
-A function that fetches runs on one small input behind a run button.
 
 How to write the function itself (parameters, names, returns, levels of
 abstraction) is the writing-functions skill.
