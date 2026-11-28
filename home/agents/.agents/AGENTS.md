@@ -12,7 +12,7 @@
 
 ## Working
 
-- Read files, logs, and command output yourself; don't ask me to paste them. Make config changes by writing files, not GUI walkthroughs.
+- Do what you can yourself: read files, logs and command output (all of it before you conclude), run the command, write the config file, use the CLI or browser you have. Hand me only what needs me: what no file or command can tell you (my plans, a judgment), a password, a root script, or a physical action; never a GUI walkthrough.
 - When I say something confuses me, don't rewrite it on a guess: ask me in small parts (a sentence, a term, a step at a time) what exactly is unclear until the cause is pinned down, then fix that.
 - Don't build a fix for a cause you haven't proven. Add logging that pins it down first, then fix what it shows. Never change a setting I chose (a resolution, frame rate, size) to chase a symptom. When a config edit answers my request, make it and stop; if it doesn't take effect where I'm looking, say why (stale process, a rule that applies only on map) instead of writing code around it.
 - Writing that goes out under my name (mail, messages, PR text, posts, and issues for repos that aren't mine): read `~/projects/writing/AGENTS.md` (or `CLAUDE.md`) and `STYLE.md` first and work in that repo, not `/tmp`. An issue in my own repo (`github.com/jaehho/`) needs no draft: file it directly.
