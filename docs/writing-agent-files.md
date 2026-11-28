@@ -69,6 +69,7 @@ These are working rules we derived from the sources below.
 
 ## Skills
 
+- Skills load from their description, since the user rarely names one. Make a skill manual-only only when he asks, in the skill's own folder: `disable-model-invocation: true` in the frontmatter for Claude Code, and `policy: allow_implicit_invocation: false` in `agents/openai.yaml` for Codex.
 - The frontmatter has `name` and `description`. Claude uses the description to
   decide when to load the skill. Say what the skill does and when to use it,
   in the third person, with key terms first. The API caps the description at

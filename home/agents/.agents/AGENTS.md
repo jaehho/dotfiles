@@ -46,5 +46,5 @@
 - Commit a change to `~/dotfiles` straight to its `main` and push right after, from whatever folder you started in, with no topic branch or worktree: the laptop and wonlab both edit it and pull it once a day (`dotfiles-pull`), and a branch there would swap the running configs.
 - Private or machine-local facts (money, health, people's details, security decisions, this machine's quirks) go in the untracked `~/.agents/AGENTS.local.md`, never in a tracked file: dotfiles is public, and so are many of my other repos. Read it when it exists.
 - Before writing or changing an agent file, rule, skill, hook or README, read `~/dotfiles/docs/writing-agent-files.md` (the principles, sources and dated checks).
-- New skills should auto-invoke (I rarely call them by name); exceptions are `tutor` (manual only) and `impeccable`. Keep hooks inform-only, never blocking.
+- Keep hooks inform-only, never blocking.
 - Auto-memory is project-local. Before saving a memory for a correction, find the `AGENTS.md` / `CLAUDE.md`, rule, or skill that caused the behaviour and fix it there; save a memory only when no file owns the rule.
