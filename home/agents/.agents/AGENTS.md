@@ -43,6 +43,7 @@
 ## Agent files
 
 - My agent files are one set for every coding agent, kept in `~/dotfiles` and stowed as links: this file is `home/agents/.agents/AGENTS.md` (linked as `~/.agents/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and `~/.gemini/config/AGENTS.md`), a skill's real folder is `home/agents/skills/<name>/` (each harness links it as a folder, because Codex ignores a symlinked `SKILL.md`), and most projects' `AGENTS.md` (with its `CLAUDE.md` link) is in `home/projects/projects/<name>/` (on wonlab, `home/wonlab/projects/`). Edit the targets, never the links. A session started outside a repo, or in one of its worktrees (stow links only the main checkout), may not load that repo's `AGENTS.md`: read it from the main checkout before the first command or edit there.
+- Commit a change to `~/dotfiles` straight to its `main` and push right after, from whatever folder you started in, with no topic branch or worktree: the laptop and wonlab both edit it and pull it once a day (`dotfiles-pull`), and a branch there would swap the running configs.
 - If `~/.agents/AGENTS.local.md` exists, read it for machine-local/private context not tracked in the public dotfiles repo.
 - Writing agent files, rules, skills, or READMEs: read `~/dotfiles/docs/writing-claude-files.md` (sources and dated checks).
 - New skills should auto-invoke (I rarely call them by name); exceptions are `tutor` (manual only) and `impeccable`. Keep hooks inform-only, never blocking.

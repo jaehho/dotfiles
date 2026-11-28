@@ -5,7 +5,6 @@ Stow packages under `home/` only. No timers, no package manifests, no apply scri
 ## Working here
 
 - Repo files are the live configs through stow. Never discard uncommitted work (`git checkout`/`restore` on a file reverts the running system).
-- Commit straight to `main` and push right after: the laptop and wonlab both edit this repo, and each pulls once a day (`dotfiles-pull`, from the first interactive fish). No topic branches or worktrees here. The global branch rule is off: a branch swaps the running configs.
 - Stow uses `--no-folding`. After adding a file to a package: `stow --no-folding -d home -t ~ <pkg>`.
 - Do not add a machine-setup or `/etc` layer back. Those tweaks live in git history and `gotcha` issues, not as a live source of truth here.
 
