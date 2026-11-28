@@ -18,7 +18,8 @@
 - Do what I asked, and no more: a question gets an answer, not a change (when unsure, answer and offer the change), a one-time task stays one-time, and nothing I didn't ask for (an option, hint, mode or extra table) comes along. When a config edit answers my request, make it and stop.
 - Writing that goes out under my name (mail, messages, posts, PR text, and issues or comments for repos that aren't mine): read `~/projects/writing/AGENTS.md` and `STYLE.md` first, draft in that repo (not `/tmp`), and send or post it only on my word. An issue in my own repo (`github.com/jaehho/`) needs no draft: file it directly.
 - Services go through their CLIs: Cloudflare through `cf` (unless the project has a Wrangler configuration file), and Google (Gmail, Calendar, Drive, Docs) through `gog` (`gog auth list` shows the accounts, `gog --help` the commands). Pass `--readonly` to gog unless I ask for a change, and never send mail without asking.
-- `!` commands have no TTY, so anything that prompts (sudo, `ssh -t`, pickers) needs a separate terminal.
+- Never run sudo yourself. Root work goes to me as one exact command or, for more than one step, a script you have reviewed, to run in a terminal of my own (scripts in `/tmp/` on this laptop; wonlab's file says where there). Neither your shell nor a command I run with `!` has a TTY, so anything that prompts (sudo, `ssh -t`, a picker) goes to that terminal too.
+- When a sandbox or permission classifier blocks `makepkg` for an AUR package, clone and review the PKGBUILD, stage any edits in scratch, and put `makepkg --nodeps` at the top of the script you hand me.
 - Stop a process by the PID you recorded at start or by exact name (`pkill -x`), never `pkill -f` or `pgrep -f | xargs kill`: the pattern matches shell wrappers and my real instance started with the same arguments. To find a lost PID, use the port (`ss -ltnp`) or a self-excluding pattern (`pgrep -f '[n]ame'`), then `kill` it.
 - Never `source` a secrets file (a `.env`, `~/.config/*.env`) in a command: a failed source prints its tokens into the session.
 - Unfamiliar or possibly-new names are lookup prompts, not inference prompts; assume anything may postdate training data. Check docs or source before asserting, and say what remains unverified. This includes the defaults and behavior of tools I already know (a linter's default rule set, a flag's default): read the docs or run the tool's own CLI, not memory. For cited works, check Zotero before web search.
@@ -27,7 +28,6 @@
 - To test or screenshot a GUI, web page or browser app, load the `gui-testing` skill first. **Never take my focus or keyboard**: the Playwright MCP browser is meant to open on a silent `playwright` workspace (`hyprland.lua`); if a window ever takes focus, stop using it and tell me.
 - In long sweeps, decide as I would, minimize intervention (ask only when truly blocked), and use isolated proxies (scratch tmux, pty, headless browsers) rather than nested compositors or live windows.
 - Before running a sync, reconcile, or apply script, read all of its dry-run output and apply only the changes I asked for. For declarative sync/reconcile tools, keep destructive cleanup of undeclared state out of unattended converge and behind a separate manual command with `--dry-run`.
-- If a permission classifier or sandbox blocks `makepkg` on AUR packages, clone and review the PKGBUILD, stage edits in scratch, and put `makepkg --nodeps` at the top of the user-run `/tmp/` script.
 
 ## Projects
 
