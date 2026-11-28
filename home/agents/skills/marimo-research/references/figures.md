@@ -106,11 +106,8 @@ schematic next to it.
   own functions, so the picture cannot disagree with the code.
   Pick toy values that make the distinction visible: the case where two
   definitions disagree, or where excluded context would change the answer.
-- Show the context the definition leaves out, not only what it counts:
-  units of another class, contacts it ignores (dashed), a unit that
-  connects to several targets.
-  Use the fewest units that can carry all of that.
-  One color per role, gray for context the definition excludes.
+- Show the context the definition leaves out, not only what it counts: units of another class, contacts it ignores, a unit that connects to several targets, and the whole that a share divides by. Use the fewest units that can carry all of that.
+- Each kind of mark (a color, a shape, a line style, an edge) means one thing, the same in every diagram of the notebook, and a legend says what; for a definition or filter, what it keeps is colored and what it leaves out is gray. Decide what a new kind of diagram's nodes and edges mean before drawing it.
 - Follow it with a one-line interpolated caption that says what the
   schematic shows.
 - manim draws a still.
