@@ -3,7 +3,7 @@
 
 The user edits between Claude's turns: review comments marked
 `@claude`, fixes of their own. Claude must commit those alone before
-editing the file (global CLAUDE.md, Projects), and that rule is easy
+editing the file (global AGENTS.md, Projects), and that rule is easy
 to skip when nothing points at the change. This hook points at it.
 
 One script, by event:
