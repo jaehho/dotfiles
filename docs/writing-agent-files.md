@@ -1,8 +1,8 @@
 # Writing agent files, rules, skills, and READMEs
 
-Checked 2026-10-09 against the sources at the end. These tools change, so recheck the sources before you rely on a number here.
+Claude Code checked 2026-10-09, its `AGENTS.md` support 2026-11-28; Codex and Antigravity checked 2026-11-28 (their docs, and Codex's source on main; installed Codex is 0.172.0). These tools change, so recheck the sources at the end before you rely on a number here.
 
-Terms: Claude Code is the terminal program that runs Claude. The frontmatter is the block at the top of a SKILL.md file, between `---` lines. Compaction is Claude Code's summary of a long session, which frees context.
+Terms: a harness is the program that runs the model: Claude Code, Codex, or Antigravity (`agy`, which reads `~/.gemini/config/`). An agent file is the instructions a harness loads as context: `AGENTS.md`, with a `CLAUDE.md` link beside it for Claude Code. The frontmatter is the block at the top of a SKILL.md file, between `---` lines. Compaction is a harness's summary of a long session, which frees context.
 
 ## Principles
 
@@ -12,29 +12,30 @@ These are working rules we derived from the sources below.
 - One owner per rule. State it in one file. Other files point to it.
 - A test or linter owns any rule it can check. Prose states only what no check can see.
 - Put a rule where it loads at the right time:
-  - `~/.claude/CLAUDE.md` (global): every session.
-  - A project's `CLAUDE.md`: every session launched in that project or a folder inside it. A session launched above it loads it only once Claude reads, writes, or edits a file there (a single-file `cat` counts), and one launched elsewhere (`~/dotfiles`, a sibling worktree) never does.
-  - `.claude/rules/*.md` with `paths:`: when Claude opens a matching file.
-  - A skill: when Claude judges that a task matches the skill's description.
-  - A test, linter, or hook: each time it runs.
+  - The global `AGENTS.md` (`home/agents/.agents/AGENTS.md`, which each harness reads through a link in its own folder): every session of every harness.
+  - A project's `AGENTS.md`: every session started in that project or a folder inside it, in every harness. A session started above it loads it only in Claude Code, once Claude reads, writes or edits a file there (a single-file `cat` counts). Codex and Antigravity never read past the repo root, so a session started in a nested repo misses its parent's file; Claude Code reads every `CLAUDE.md` above the folder it started in. A session started elsewhere (`~/dotfiles`, a sibling worktree) never loads it.
+  - `.claude/rules/*.md` with `paths:`: Claude Code only, when Claude opens a matching file. The other harnesses never read them, so the project's `AGENTS.md` points to each one, as dotfiles' does.
+  - A skill: in every harness, when the agent judges that a task matches the skill's description.
+  - A test or linter: each time it runs. A hook: each time Claude Code fires it.
 - Keep a rule at its scope. Preferences for every project go in the global file. Facts about one project go in that project. A method that applies to several projects is a skill.
 - A rule earns a place only if a transcript shows an agent needed it or it guards against something irreversible. Keep facts an agent cannot infer and the user's stated environment and decisions. Do not add taste or format preferences framed as improvements, restatements of default behavior, or rules another file owns. Before adding a rule, look for one to merge it into or remove.
 - A commit that adds or changes a rule says why in its body: the project, date and mistake that prompted it, and the user's words that asked for it, quoted. One rule per commit, so each carries its own evidence.
 
-## CLAUDE.md
+## Agent files (`AGENTS.md`)
 
-- Claude Code loads it at the start of every session as context. It is not enforced configuration. Specific, concise instructions are followed more consistently.
+- Every harness loads it as context at the start of a session (the Principles say which files load when). It is not enforced configuration. Concrete, concise instructions (a command, a path, a name) are followed more consistently than vague ones (Claude Code docs); that is a reason to word a rule precisely, not to add rules for cases.
+- Claude Code (2.1.277 or later) reads `AGENTS.md` itself only when no project `CLAUDE.md` is in the working folder or above it. Here each `CLAUDE.md` is a link to the `AGENTS.md` beside it, so Claude Code reads the same file even where that support is off (before 2.1.277, the built-in plugin disabled, or the first session after an upgrade from 2.1.276 or earlier). Codex reads `AGENTS.md`, and `CLAUDE.md` only where `project_doc_fallback_filenames` names it. Antigravity reads `AGENTS.md` or `GEMINI.md`.
 - Target under 200 lines. `@path` imports load at launch, so they save no context.
 - Keep facts Claude cannot infer, rules Claude would break without, and pointers to other files.
-- Drop file-by-file descriptions, anything Claude can read in the code, long procedures (move those to a skill), and facts that change often.
-- Cut test: "Would removing this cause Claude to make mistakes? If not, cut it."
-- If Claude skips one rule, emphasize that line alone. Emphasis on many lines leaves none of them standing out.
+- Drop file-by-file descriptions, anything an agent can read in the code, long procedures (move those to a skill), and facts that change often.
+- Cut test (Claude Code docs): "Would removing this cause Claude to make mistakes? If not, cut it."
+- If an agent skips one rule, emphasize that line alone. Emphasis on many lines leaves none of them standing out.
 - Run `/doctor prompt-audit` in a Claude Code session (version 2.1.283 or later). It reports stale references and conflicting files, and it changes nothing until you approve.
 
-## Path-scoped rules (`.claude/rules/`)
+## Path-scoped rules (`.claude/rules/`, Claude Code only)
 
 - Each file covers one topic.
-- A file without `paths:` loads at launch, like CLAUDE.md.
+- A file without `paths:` loads at launch, like `CLAUDE.md`.
 - A file with `paths:` (a list of globs) loads when Claude opens a matching file:
 
   ```
@@ -44,14 +45,12 @@ These are working rules we derived from the sources below.
   ---
   ```
 
-- A `CLAUDE.md` in a subdirectory loads when Claude reads, writes, or edits a file there.
-
 ## Skills
 
 - Skills load from their description, since the user rarely names one. Make a skill manual-only only when he asks, in the skill's own folder: `disable-model-invocation: true` in the frontmatter for Claude Code, and `policy: allow_implicit_invocation: false` in `agents/openai.yaml` for Codex.
-- The frontmatter has `name` and `description`. Claude uses the description to decide when to load the skill. Say what the skill does and when to use it, in the third person, with key terms first. The API caps the description at 1,024 characters. Claude Code cuts the description plus `when_to_use` at 1,536 characters in the skill listing.
-- Claude consults a skill only for tasks it cannot easily do alone. A short, one-step request may not trigger a skill that matches it.
-- Each skill's description sits in context every session. The body loads when the skill is invoked and stays in context. Compaction keeps the first 5,000 tokens of each invoked skill.
+- The frontmatter has `name` and `description`. In every harness the agent starts with each skill's name and description and uses the description to decide when to load the body. Say what the skill does and when to use it, in the third person, with key terms first. The API caps the description at 1,024 characters. Claude Code cuts the description plus `when_to_use` at 1,536 characters in the skill listing. Codex fits the whole list into 2% of the context window (8,000 characters when it doesn't know the window) and shortens descriptions first when it overflows.
+- Claude Code's docs say Claude consults a skill only for tasks it cannot easily do alone, so a short, one-step request may not trigger a skill that matches it.
+- Each skill's description sits in context every session, in every harness. The body loads when the skill is invoked and stays in context. In Claude Code, compaction keeps the first 5,000 tokens of each invoked skill.
 - Keep SKILL.md under 500 lines. Move detail into files it links, one level deep: no reference file should link to another. Start a reference file longer than 100 lines with a table of contents. (The skill-creator guide says 300 lines.)
 - Give each link a line that says what the file holds and when to read it.
 - Keep the body concise. State what to do. Add a short reason where a rule could be applied wrongly. The Claude Code docs say to state what to do rather than narrate why; the skill-creator guide says to explain why. This line is our reconciliation of the two, not a quote.
@@ -72,10 +71,16 @@ These are working rules we derived from the sources below.
 ## Sources
 
 - Claude Code, memory (CLAUDE.md, rules, imports): https://code.claude.com/docs/en/memory
+- Claude Code, AGENTS.md support: https://code.claude.com/docs/en/memory#agents-md
 - Claude Code, best practices: https://code.claude.com/docs/en/best-practices
 - Claude Code, skills: https://code.claude.com/docs/en/skills
 - Agent skills, authoring best practices: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 - skill-creator guide (Anthropic plugin; local copy at `~/.claude/plugins/marketplaces/claude-plugins-official/plugins/skill-creator/skills/skill-creator/SKILL.md`)
+- Codex, AGENTS.md: https://learn.chatgpt.com/docs/agent-configuration/agents-md (developers.openai.com/codex/guides/agents-md redirects there)
+- Codex, AGENTS.md discovery and trust in the source: https://github.com/openai/codex/blob/main/codex-rs/core/src/agents_md.rs
+- Codex, skills: https://learn.chatgpt.com/docs/build-skills
+- Antigravity, rules: https://antigravity.google/docs/rules
+- Antigravity, skills: https://antigravity.google/docs/skills
 - GitHub, About READMEs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
 - standard-readme spec: https://github.com/RichardLitt/standard-readme/blob/main/spec.md
 - IFScale, "How Many Instructions Can LLMs Follow at Once?": https://arxiv.org/abs/2507.11538. The abstract reports that even the best frontier models reach 68% accuracy at 500 keyword-inclusion instructions in a business report task. It gives no values below 500. Read it as support for fewer rules per file, not as a threshold.
@@ -84,3 +89,7 @@ These are working rules we derived from the sources below.
 
 - Whether a path-scoped rule loads when Claude creates a new file. The docs say the rule loads when a matching file is opened.
 - Whether a shorter skill helps a smaller model. Test it with the model you use.
+- Whether Codex loads a project's `AGENTS.md` where `config.toml` does not mark the project trusted: `agents_md.rs` skips untrusted projects, and `config.toml` marks only dotfiles and wombat trusted.
+- Whether Codex expands `@path` imports inside `AGENTS.md`; its docs don't say.
+- Whether Antigravity follows a linked skill folder or a linked `SKILL.md`; its docs don't say, and the 2026-11-25 migration could not run Antigravity to check.
+- Whether Antigravity can keep a skill manual-only: its skills docs (2026-11-28) list only `name` and `description` and no such setting, so tutor, linked into `~/.gemini/config/skills/`, may load there on its own.
