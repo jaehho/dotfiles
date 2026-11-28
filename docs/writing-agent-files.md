@@ -95,6 +95,10 @@ These are working rules we derived from the sources below.
   detail for another. Before and after each change, run three realistic
   requests and check the results against the skill's checklist.
 
+## Hooks
+
+- Hooks (Claude Code's, in `home/claude/.claude/hooks/`, wired by `settings.json`) inform and never block or hold up a turn, except a guard for something the global `AGENTS.md` says never to do, as `playwright-guard.py` keeps a browser from taking the user's focus.
+
 ## READMEs
 
 - GitHub's guidance: a README "should only contain information necessary for
