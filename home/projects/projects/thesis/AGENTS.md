@@ -6,7 +6,6 @@ The working tree holds live publication work only. Nothing finished is kept in i
 
 ## Pointers
 
-- Open work: `gh issue list`.
 - Decisions are issues labeled `decision`: `gh issue list --label decision --state all --search <term>`. File one only after the user confirms. Title `YYYY-MM-DD — [status] Short description`; body **Decision**, **Why**, optional **Alternatives considered**, **Trade-offs / risks**, **Expected result**, **Follow-up**, **Source**. Close once decided; leave `[provisional]`/`[open]` open. To revise, file a new issue and comment "Superseded by #N" on the old one; never rewrite the old body. Status tags: `[locked]`, `[provisional]`, `[superseded by #N]`.
 - `PROSE.md` is the style guide for `paper.typ`; read it before any rendered prose edit. Add a rule only after the user confirms it.
 - Finished work is in git tags. `archive` is a complete snapshot under `archive/` (thesis, defense, talk sources and every delivered PDF/deck; `defense_notes.md` is the best on-ramp when the material has gone cold). Also `thesis-submission` (2026-05-15) and `talk-chiappe` (same commit as `archive`).
