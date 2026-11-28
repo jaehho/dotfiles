@@ -1,12 +1,11 @@
 # Dotfiles
 
-Stow packages under `home/` only. No timers, no package manifests, no apply scripts, no `/etc` installer. Current work is GitHub issues.
+Stow packages under `home/` only: no timers, package manifests, apply scripts, `/etc` installer or machine-setup layer (#53). Past system tweaks live in git history and `gotcha` issues, not as a live source of truth here.
 
 ## Working here
 
 - Repo files are the live configs through stow. Never discard uncommitted work (`git checkout`/`restore` on a file reverts the running system).
 - Stow uses `--no-folding`. After adding a file to a package: `stow --no-folding -d home -t ~ <pkg>`.
-- Do not add a machine-setup or `/etc` layer back. Those tweaks live in git history and `gotcha` issues, not as a live source of truth here.
 
 ## Ownership
 
