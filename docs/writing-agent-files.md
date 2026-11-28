@@ -1,4 +1,4 @@
-# Writing CLAUDE.md, rules, skills, and READMEs
+# Writing agent files, rules, skills, and READMEs
 
 Checked 2026-10-09 against the sources at the end. These tools change, so
 recheck the sources before you rely on a number here.

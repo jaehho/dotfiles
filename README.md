@@ -9,7 +9,7 @@ wrapper commands besides `dotfiles-pull`.
 
 ```
 home/   stow packages (fish, hypr, nvim, kitty, …)
-docs/   writing rules for CLAUDE.md, GUI app colors, history/
+docs/   writing rules for agent files, GUI app colors, history/
 ```
 
 ## Day to day
