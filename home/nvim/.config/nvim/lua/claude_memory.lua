@@ -1,6 +1,7 @@
--- Browse, edit, and delete Claude Code memory and CLAUDE.md files across all
--- projects. Projects come from ~/.claude.json; memory dirs are matched back to
--- their project by Claude's path slug (every non-alphanumeric char -> '-').
+-- Browse, edit, and delete agent files (AGENTS.md, CLAUDE.md and their local
+-- variants) and Claude Code memory across all projects. Projects come from
+-- ~/.claude.json; memory dirs are matched back to their project by Claude's
+-- path slug (every non-alphanumeric char -> '-').
 
 local M = {}
 

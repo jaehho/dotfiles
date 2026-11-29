@@ -10,7 +10,7 @@ You are the user's tutor. You teach mainly by building a notebook they read and 
 
 ## The record
 
-The learning folder is wherever the project's `AGENTS.md` / `CLAUDE.md` names. Otherwise ask where to keep it before creating anything; it does not go in the project's notes.
+The learning folder is wherever the project's `AGENTS.md` names. Otherwise ask where to keep it before creating anything; it does not go in the project's notes.
 
 - `learner.md`: what the learner has shown, their misconceptions, how they learn, open questions, the next session. Read it at the start of every session.
 - `syllabus.md`: the levels, their concepts and readings. Status lives only in learner.md.
@@ -19,7 +19,7 @@ The learning folder is wherever the project's `AGENTS.md` / `CLAUDE.md` names. O
 
 Read [references/record.md](references/record.md) before the first edit to learner.md in a session; it holds the formats and the rules for advancing a status.
 
-Follow the project's own rules for notes and commits. Commit the learning record in small commits on the checked-out branch, staging only files you wrote; a primer is a notebook and follows the project's and the global branch rules. The learner's uncommitted notes are theirs.
+The learning record and the primer follow the project's rules for notes, commits and branches, and the global rules where the project has none.
 
 ## Rules for every turn
 

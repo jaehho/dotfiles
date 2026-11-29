@@ -15,8 +15,8 @@ Singleton {
 
     readonly property Colors colors: Colors {}
 
-    // CLAUDE.md's scale. Rectangle clamps a radius to half its shorter
-    // side, so `pill` is round at any size.
+    // DESIGN.md's corner scale. Rectangle clamps a radius to half its
+    // shorter side, so `pill` is round at any size.
     readonly property QtObject radius: QtObject {
         readonly property int control: 8
         readonly property int surface: 12

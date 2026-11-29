@@ -3,7 +3,7 @@
 
 The user edits between Claude's turns: review comments marked
 `@claude`, fixes of their own. Claude must commit those alone before
-editing the file (global CLAUDE.md, Projects), and that rule is easy
+editing the file (global AGENTS.md, Projects), and that rule is easy
 to skip when nothing points at the change. This hook points at it.
 
 One script, by event:
@@ -228,9 +228,15 @@ def report(changes: dict[str, list[str]], *, first: bool) -> str:
             lines.append(f"  ... and {len(comments) - MAX_COMMENTS} more")
     lines.append(
         "Before you edit one of these files, commit the user's changes "
-        "in it alone (global CLAUDE.md, Projects). Address each "
-        f"{MARKER} comment and say how."
+        "in it alone (global AGENTS.md, Projects)."
     )
+    if comments:
+        lines.append(
+            f"Address each {MARKER} comment, carry its point to the "
+            "rest of the file, take the comment out once its point is "
+            "in the text, and say in your reply how you addressed it, "
+            "answering any question it asks."
+        )
     return "\n".join(lines)
 
 

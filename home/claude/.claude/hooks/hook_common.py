@@ -1,12 +1,11 @@
 """Shared by the PostToolUse lint hooks: which tools, and how to reply.
 
-ruff-check.py and ty-check.py prefer the ruff and ty a project locks,
-in <root>/.venv/bin. The hooks run on every Python edit without
-asking, so a binary there is used only when the venv was made on this
-machine: <root> is in a git work tree and git tracks nothing under
-.venv. A repo that commits a .venv (a cloned upstream, say) cannot
-get its binary run this way; the hooks fall back to PATH's ruff and
-skip ty there.
+ruff-check.py prefers the ruff a project locks, in <root>/.venv/bin.
+The hook runs on every Python edit without asking, so a binary there
+is used only when the venv was made on this machine: <root> is in a
+git work tree and git tracks nothing under .venv. A repo that commits
+a .venv (a cloned upstream, say) cannot get its binary run this way;
+the hook falls back to PATH's ruff there.
 
 The hooks reply with hookSpecificOutput.additionalContext and exit 0:
 Claude reads the text next to the tool result, and nothing is

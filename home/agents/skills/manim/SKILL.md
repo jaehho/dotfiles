@@ -53,15 +53,16 @@ Get each picture right as a still, then the motion, then the timing: each pass c
 For a diagram in a notebook or a figure, look for a helper the project already has (`render_still`, a `draw` module) and use it. Otherwise:
 
 - Build the mobjects, add them in a `Scene.construct` that only calls `self.add`, and construct and render the scene inside `tempconfig` with `save_last_frame`, `background_color`, `frame_width` and `frame_height` (manim units), and `pixel_width` and `pixel_height` (units times pixels per unit). Read the PNG at `scene.renderer.file_writer.final_file_path`.
-- Set `config.media_dir` to a fixed temp directory, not the working directory, so LaTeX compiles once and a notebook run leaves no files in the repository.
+- Set `config.media_dir` to a fixed temp directory once at import, not inside the `tempconfig` (too late: LaTeX compiles when a mobject is built), so LaTeX compiles once and a notebook run leaves no files in the repository.
 - `MathTex` and `Tex` compile LaTeX when the mobject is built, not at render. A LaTeX error surfaces there, and that is where time goes.
 
 ## Code
 
-- One class per scene, named for what it shows. Keep colors, sizes, run times and camera poses as named constants in one place, and take colors from the project's palette, not from manim's `RED` and `BLUE`, unless asked.
+- One class per scene, named for what it shows. Keep colors, sizes, run times and camera poses as named constants in one place, and take every color from the project's palette, so renders match its figures and diagrams, not from manim's constants or a library's color set.
 - Lay out with `VGroup`, `arrange`, `next_to`, and `to_edge`. Use coordinates for anchors only.
 - `Text` is for words (any font, no LaTeX). `MathTex` is for math. `MarkupText` needs `&amp;`, `&lt;`, and `&gt;` escapes. `Text(width=...)` scales the text to that width; it does not wrap it.
 - `Transform(a, b)` changes `a` into a copy of `b`; `b` is not in the scene. Use `ReplacementTransform` when you keep using `b`.
+- To dim a mobject, change only the strokes and fills it has: `set_opacity` fills an open arc into a D.
 - A scene that ends on `FadeOut` has a blank last frame, so `-s` shows nothing.
 - In a `ThreeDScene`, add captions and other overlays with `add_fixed_in_frame_mobjects`, or they move with the camera.
 - In a `ThreeDScene` (Cairo), keep `frame_center` at the origin and move the world instead: a moved `frame_center` is applied twice and the scene slides off the frame. Set `focal_distance` to the camera's distance from what it frames; the default, 20 units, flings away anything larger.

@@ -25,7 +25,7 @@ When answering, ground every claim in the paper and separate what the authors sh
 
 ## Highlights and annotations
 
-- Tag every annotation you make `claude` (`tags=['claude']` on create, `add_tags=['claude']` on update) and leave its color alone unless the user names one: they filter by the tag and keep colors for their own coding.
+- Tag every annotation you make `claude` (`tags=['claude']` on create, `add_tags=['claude']` on update), so the user can find and filter yours. Color it by the user's scheme in `~/Obsidian/annotation_scheme.md` (orange for a definition or abbreviation; yellow, the default, for general highlighting such as claims and results) rather than adding a tag for a kind the scheme already colors.
 - When a reply or notebook cites a passage that has no highlight, create the highlight without asking and link its annotation key (standing permission, 2026-10-08). Changing or deleting an annotation the user made is a write: ask first.
 - Annotation tools take the PDF attachment key (`zotero_get_item_children`); fulltext and outline take the parent. Text: `zotero_create_annotation(text=..., comment=..., tags=['claude'])`. A figure or table: `zotero_get_page_layout`, then `rect=...`.
 - The notebook citation format is in the marimo-research skill (`references/citations.md`).

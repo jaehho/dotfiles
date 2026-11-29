@@ -1,4 +1,4 @@
-# Read CLAUDE.md in repos that have no AGENTS.md (dotfiles, ~/projects/*).
+# Read CLAUDE.md in repos that have no AGENTS.md (others' repos, upstream clones).
 project_doc_fallback_filenames = ["CLAUDE.md"]
 approvals_reviewer = "user"
 

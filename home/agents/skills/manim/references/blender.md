@@ -1,6 +1,6 @@
 # 3D with Blender
 
-Read this when a scene shows 3D data (meshes, point clouds, neurons) that manim's Cairo 3D draws poorly. SKILL.md has the rules that always apply. The lab's working version is `lab.connectome.animate` with `lab.connectome.blender_render`; reuse it rather than writing another.
+Read this when a scene shows 3D data (meshes, point clouds, neurons) that manim's Cairo 3D draws poorly. SKILL.md has the rules that always apply. Reuse the project's own renderer where it has one; its AGENTS.md names it.
 
 ## Why and how it splits
 

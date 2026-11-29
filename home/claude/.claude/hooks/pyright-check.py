@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""PostToolUse hook: run pyright on Python edits and surface diagnostics to Claude.
+"""PostToolUse hook: run pyright on Python edits, report to Claude.
 
-Reads tool-input JSON from stdin (Claude Code hook contract). If the edited
-file is Python and the project has pyright configured, runs pyright on the
-project root and emits all diagnostics (errors, warnings, informations, hints)
-to stderr (exit 2 → blocking-feedback to Claude). Hints catch unused-symbol
-issues that nvim LSP shows but the CLI summary suppresses.
-Silent + exit 0 on clean runs or when pyright doesn't apply.
+Reads tool-input JSON from stdin (Claude Code hook contract). If the
+edited file is Python and the project has pyright configured, runs
+pyright on the project root, so a caller the edit broke is still found,
+but shows Claude only the diagnostics in the edited file plus any in
+other files that the previous run did not have (hook_diagnostics.py).
+On a project's first run, the report says other files were not
+compared. reportMissingModuleSource (a stub without its package: the
+environment, not the edit) is dropped. Findings go back as
+additionalContext with exit 0, which informs without blocking. Hints
+catch unused-symbol issues that nvim LSP shows but the CLI summary
+suppresses. Silent on clean runs or when pyright doesn't apply.
 
 A hash-based cache at $XDG_CACHE_HOME/claude-hooks/pyright-cache.json
 (default ~/.cache) skips redundant runs when the project state hasn't
-changed since the last successful invocation.
+changed since the last clean run; pyright-baseline/ next to it holds
+the previous run's diagnostics, one file per project root.
 """
 from __future__ import annotations
 
@@ -21,6 +27,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hook_common import context_json
+from hook_diagnostics import (
+    Diagnostic,
+    diagnostics_to_show,
+    others_unchecked,
+    replace_baseline,
+    report_text,
+    standing_key,
+)
+
 MAX_DIAGS = 30
 TIMEOUT_S = 30
 PYRIGHT_BIN = "pyright"
@@ -28,6 +44,9 @@ CACHE_DIR = Path(
     os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache"))
 ) / "claude-hooks"
 CACHE_FILE = CACHE_DIR / "pyright-cache.json"
+BASELINE_DIR = CACHE_DIR / "pyright-baseline"
+REPORTED = frozenset({"error", "warning", "information", "hint"})
+ENVIRONMENT_RULES = frozenset({"reportMissingModuleSource"})
 
 
 def project_root(start: Path) -> Path | None:
@@ -91,6 +110,23 @@ def save_cache(cache: dict[str, str]) -> None:
         pass
 
 
+def pyright_diagnostics(
+    report: dict, *, severities: frozenset[str] = REPORTED
+) -> list[Diagnostic]:
+    """The diagnostics in pyright's --outputjson report."""
+    return [
+        Diagnostic(
+            file=Path(d["file"]),
+            line=d["range"]["start"]["line"] + 1,
+            severity=d.get("severity", "error"),
+            rule=d.get("rule", ""),
+            message=d["message"].split("\n", 1)[0],
+        )
+        for d in report.get("generalDiagnostics", [])
+        if d.get("severity") in severities
+    ]
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -125,37 +161,41 @@ def main() -> int:
         return 0
 
     try:
-        data = json.loads(result.stdout)
+        report = json.loads(result.stdout)
     except json.JSONDecodeError:
         return 0
 
-    REPORTED = {"error", "warning", "information", "hint"}
-    diags = [
-        d for d in data.get("generalDiagnostics", []) if d.get("severity") in REPORTED
-    ]
-    if not diags:
+    every = pyright_diagnostics(report)
+    previous = replace_baseline(
+        BASELINE_DIR, root=root, keys=[standing_key(d) for d in every]
+    )
+    if not every:
         cache[str(root)] = fp
         save_cache(cache)
         return 0
 
-    lines = [f"pyright: {len(diags)} issue(s) in {root}"]
-    for d in diags[:MAX_DIAGS]:
-        f = d["file"]
-        try:
-            rel = os.path.relpath(f, root)
-        except ValueError:
-            rel = f
-        ln = d["range"]["start"]["line"] + 1
-        rule = d.get("rule", "")
-        sev = d.get("severity", "error")
-        msg = d["message"].split("\n", 1)[0]
-        suffix = f" ({rule})" if rule else ""
-        lines.append(f"  [{sev}] {rel}:{ln}  {msg}{suffix}")
-    if len(diags) > MAX_DIAGS:
-        lines.append(f"  ... {len(diags) - MAX_DIAGS} more")
-
-    print("\n".join(lines), file=sys.stderr)
-    return 2
+    shown = diagnostics_to_show(
+        every,
+        edited=edited,
+        previous_keys=previous,
+        ignored_rules=ENVIRONMENT_RULES,
+    )
+    first_run = others_unchecked(
+        every,
+        edited=edited,
+        previous_keys=previous,
+        ignored_rules=ENVIRONMENT_RULES,
+    )
+    if shown or first_run:
+        print(context_json(report_text(
+            shown,
+            tool="pyright",
+            edited=edited,
+            root=root,
+            limit=MAX_DIAGS,
+            first_run=first_run,
+        )))
+    return 0
 
 
 if __name__ == "__main__":

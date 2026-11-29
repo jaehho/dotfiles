@@ -4,7 +4,7 @@ What the apps in `~/projects` share at their edges, so they work together and a 
 
 An app that departs from a rule here has a gap. Track it as an issue in that app and close the gaps one app at a time. When a rule changes, change it here and open an issue in each app it leaves behind.
 
-Owned elsewhere: live `make install`, `packaging/PKGBUILD`, root docs and issues are in `~/.agents/AGENTS.md`. Desktop integration (hyprland.lua, the Quickshell bar, units) lives in dotfiles (`~/dotfiles/AGENTS.md`). How to test a GUI without taking the screen is the `gui-testing` skill.
+Owned elsewhere: `packaging/PKGBUILD`, an app's production `.venv`, root docs and issues are in `~/.agents/AGENTS.md`. Desktop integration (hyprland.lua, the Quickshell bar, units) lives in dotfiles (`~/dotfiles/AGENTS.md`). How to test a GUI without taking the screen is the `gui-testing` skill.
 
 ## Names
 
@@ -65,3 +65,4 @@ Links today:
 - Nothing in a test or a dev run reaches the user's desktop: not their notifications, real data or real display. Run anything that might notify with `DBUS_SESSION_BUS_ADDRESS` pointed at a dead path (steno's `tests/__init__.py`), and stub `notify-send` in a test that checks a failure is announced (`scripts/test-reel-live`). Something that needs a bus gets one whose config names only its own service directory (`dbus-run-session --config-file`, as asst's `scripts/dev` does). A plain `dbus-run-session` still starts what `/usr/share/dbus-1/services` and `~/.local/share/dbus-1/services` hold, the installed asstd and the notification daemon among them, whatever `XDG_DATA_DIRS` says. This holds for a command run by hand to try something too: an app started from a shell with a scratch HOME will still tell the real desktop it cannot start. A GUI app has a dev entry point that runs it with isolated XDG folders, a private session bus that cannot start the installed daemon, and its window off the real display (asst's `scripts/dev`, steno's `start_broadway` in its tests).
 - The window can be driven and captured through app actions, so a test or an agent can check it without a pointer (asst's `drive`, `snapshot` and `dump` in `devel.rs`).
 - A test that writes or deletes refuses to run against real data (wallhelper's `make test`).
+- Before handing an app to the user to test, quit their running copy (if it is recording or syncing, wait and say so) and start the build under test through the compositor (`hyprctl eval "hl.exec_cmd('env <NAME>_SRC=<tree> ~/.local/bin/<name>')"`; the config is Lua, so `hyprctl dispatch exec` fails), so its window is open when you report. Never hand the user launch commands. After their verdict, put the normal copy back unless the merge made it current.

@@ -6,8 +6,7 @@ The working tree holds live publication work only. Nothing finished is kept in i
 
 ## Pointers
 
-- Open work: `gh issue list`.
-- Decisions are issues labeled `decision`: `gh issue list --label decision --state all --search <term>`. File one only after the user confirms. Title `YYYY-MM-DD — [status] Short description`; body **Decision**, **Why**, optional **Alternatives considered**, **Trade-offs / risks**, **Expected result**, **Follow-up**, **Source**. Close once decided; leave `[provisional]`/`[open]` open. To revise, file a new issue and comment "Superseded by #N" on the old one; never rewrite the old body. Status tags: `[locked]`, `[provisional]`, `[superseded by #N]`.
+- Decisions are `decision` issues titled `YYYY-MM-DD — [status] Short description`, written like the existing ones. File one only after the user confirms; close it once decided, leave a `[provisional]` or `[open]` one open, and revise by filing a new issue and commenting "Superseded by #N" on the old one, never by rewriting its body.
 - `PROSE.md` is the style guide for `paper.typ`; read it before any rendered prose edit. Add a rule only after the user confirms it.
 - Finished work is in git tags. `archive` is a complete snapshot under `archive/` (thesis, defense, talk sources and every delivered PDF/deck; `defense_notes.md` is the best on-ramp when the material has gone cold). Also `thesis-submission` (2026-05-15) and `talk-chiappe` (same commit as `archive`).
   - Whole tree: `git worktree add /tmp/archive archive`, then `git worktree remove /tmp/archive`. One file: `git show archive:archive/thesis/thesis.pdf > thesis.pdf`.
@@ -15,13 +14,11 @@ The working tree holds live publication work only. Nothing finished is kept in i
 
 ## Code
 
-Notebooks and scripts import `from nfe.<module> import …`; module purpose is in each docstring. Run `uv sync` after pulling.
-
-- Marimo: `_`-prefixed names are cell-private; shared values use plain names. Keep the module docstring on one line so `import marimo` lands in the first 512 bytes. Notebooks derive `root` from `Path(__file__).resolve()` so figures land in `<repo>/figures/`; fix the parent depth when moving one.
+- Notebooks: keep the module docstring on one line, since marimo 0.23 (installed here) finds a notebook only when `import marimo` is in its first 512 bytes. Notebooks derive `root` from `Path(__file__).resolve()` so figures land in `<repo>/figures/`; fix the parent depth when moving one.
 - The Merk 2022 STN-LFP corpus is not vendored: `nfe.lfp.dataset_root()` reads `$NFE_LFP_ROOT`, else `~/data/merk2022` (`doi:10.7910/DVN/IO2FLM`).
 - Typst `//` comments hold derivation notes, Razavi references, and verification thoughts.
 - Citations: Razavi refs are `§<section>, Eq. (<n>), p. <page>` (*Design of Analog CMOS Integrated Circuits*, 2nd ed., Zotero `YD6A9AIB`). Papers are `<First author> <year> <venue>` plus the Zotero key, e.g. `Fan 2011 JSSC [UF3SHXPW]`.
-- **Render and look before reporting done:** after any `typst compile` of a slide deck or figure-bearing document, run `pdftoppm -r 90 -f <p> -l <p> <doc>.pdf /tmp/<name>-p<p> -png` on each changed page, view the PNGs, and cross-check figure numbers against surrounding prose.
+- After `typst compile` of a deck or a document with figures, look at each changed page as rendered and check its figure numbers against the prose.
 - **Slide density (presentation decks):** slides carry terse bullet fragments, labels, equations, diagrams, tables, and numeric anchors only; move narrative phrasing, transitions, and explanations into `#pdfpc.speaker-note(...)` blocks (leave appendix/backup slides unless asked).
 
 ## Remote server (Cadence/Spectre)
