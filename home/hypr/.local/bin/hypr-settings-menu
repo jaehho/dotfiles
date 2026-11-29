@@ -146,11 +146,6 @@ ITEMS = [
          run=tui("wiremix"), needs=["kitty", "wiremix"]),
     dict(id="displays", kind="open", icon="monitor", label="Displays",
          run="nwg-displays", needs=["nwg-displays"]),
-    # screens.lua's set_primary, for the display the sheet is on.
-    dict(id="primary-display", kind="open", icon="looks_one",
-         label="Workspaces start here",
-         run="hyprctl eval 'package.loaded.screens.set_primary()'",
-         needs=["hyprctl"]),
     dict(id="wallpaper", kind="open", icon="wallpaper", label="Wallpaper",
          run="wallhelper gui", needs=["wallhelper"]),
     dict(id="monitor", kind="open", icon="monitoring", label="System monitor",

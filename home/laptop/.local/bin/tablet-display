@@ -226,8 +226,8 @@ report_address() {
     fi
 }
 
-# screens.lua hears of a headless output only from here (it fires no event).
-# Its layout then covers the tablet, and a turned-off state cannot outlive it.
+# screens.lua hears of a headless output only from here (it fires no event),
+# so a turned-off state cannot outlive it.
 sync_layout() {
     hyprctl eval "require(\"screens\").forget(\"$OUTPUT\")" >/dev/null 2>&1
 }

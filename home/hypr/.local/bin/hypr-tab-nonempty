@@ -10,11 +10,10 @@ mon_json=$(hyprctl monitors -j)
 current_mon=$(echo "$mon_json" | jq -r '.[] | select(.focused) | .name')
 current_ws=$(echo "$mon_json" | jq -r '.[] | select(.focused) | .activeWorkspace.id')
 
-# This monitor's workspace ids: the block screens.lua binds to it, read back
-# from its workspace rules rather than recomputed here.
-mapfile -t mine < <(hyprctl workspacerules -j | jq -r --arg m "$current_mon" \
-    '.[] | select(.monitor == $m) | .workspaceString | select(test("^[1-9]$"))' |
-    sort -nu)
+# The numbered workspaces on this monitor. Not the built-in m+1 (Super+scroll):
+# that also visits named ones, such as Playwright's.
+mapfile -t mine < <(hyprctl workspaces -j | jq -r --arg m "$current_mon" \
+    '.[] | select(.monitor == $m and .id > 0) | .id' | sort -nu)
 
 # Workspace IDs that have at least one window
 mapfile -t occupied < <(hyprctl clients -j | jq '[.[].workspace.id | select(type == "number" and . > 0)] | unique | .[]')

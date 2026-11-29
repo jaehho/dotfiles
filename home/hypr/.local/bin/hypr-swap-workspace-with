@@ -6,9 +6,8 @@
 # own moves and could bounce windows back; this way the second batch is still
 # the original target set.
 #
-# Cross-monitor is fine: ids stay put, so screens.lua's id → output map and
-# the packer in workspace_pack.lua never see a hole. Windows hop outputs; the
-# tiling trees are rebuilt as the windows land (same as Super+Ctrl+N).
+# Cross-monitor is fine: windows hop outputs and the tiling trees are rebuilt
+# as they land (same as Super+Ctrl+N).
 #
 # Empty or missing target is a send (same as hypr-move-workspace-to): the
 # windows go to N and focus follows. An empty current pulls the target here.
@@ -43,8 +42,8 @@ if ((${#here[@]} == 0 && ${#there[@]} == 0)); then
     exit 0
 fi
 if ((${#there[@]} == 0)); then
-    # Send + follow, matching hypr-move-workspace-to. Focus moves so an
-    # emptied workspace can die and pack, rather than sitting on a hole.
+    # Send + follow, matching hypr-move-workspace-to, so the emptied
+    # workspace closes behind you.
     move_to "$target" "${here[@]}"
     hyprctl dispatch "hl.dsp.focus({ workspace = $target })"
 elif ((${#here[@]} == 0)); then

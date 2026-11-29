@@ -18,7 +18,8 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 package.loaded["monitors"] = nil
 pcall(require, "monitors")
 
--- screens.lua assigns workspaces to the monitors as placed.
+-- screens.lua turns the laptop panel back on when no display is left
+-- showing. Workspaces follow Hyprland's defaults.
 --
 -- require caches in package.loaded and that cache survives `hyprctl reload`, so
 -- without this line an edit to screens.lua is ignored until a full restart.
@@ -38,15 +39,15 @@ if not ok then
     monitors = { apply = function() end }
 end
 
--- workspace_pack.lua packs each monitor's ids when one is removed. Same require
--- cache/shape guards as screens.lua above.
-package.loaded["workspace_pack"] = nil
-local ok_ws, workspaces = pcall(require, "workspace_pack")
-if ok_ws and (type(workspaces) ~= "table" or workspaces.plan_pack == nil) then
-    ok_ws, workspaces = false, "workspace_pack.lua did not return its module table"
+-- workspace_insert.lua backs Super+Shift+[ / ]. Same require cache/shape
+-- guards as screens.lua above.
+package.loaded["workspace_insert"] = nil
+local ok_ws, workspaces = pcall(require, "workspace_insert")
+if ok_ws and (type(workspaces) ~= "table" or workspaces.move_window_beside == nil) then
+    ok_ws, workspaces = false, "workspace_insert.lua did not return its module table"
 end
 if not ok_ws then
-    hl.notification.create({ text = "workspace_pack.lua failed: " .. tostring(workspaces), timeout = 10000, icon = "error" })
+    hl.notification.create({ text = "workspace_insert.lua failed: " .. tostring(workspaces), timeout = 10000, icon = "error" })
 end
 -- Colors only from the Everforest Dark Medium module (themes/foliage.lua).
 -- Active border is fixed green, the Everforest accent.
@@ -329,12 +330,6 @@ hl.config({
         workspace_back_and_forth = true,
         allow_workspace_cycles   = true,
     },
-
-    gestures = {
-        -- Swipe past the last workspace must not mint 10+. Super+0 is the
-        -- only "give me empty" path; the closed set is 1-9.
-        workspace_swipe_create_new = false,
-    },
 })
 
 ---------------
@@ -465,123 +460,44 @@ hl.bind(mainMod .. " + ALT + l", hl.dsp.window.swap({ direction = "right" })) --
 hl.bind(mainMod .. " + ALT + k", hl.dsp.window.swap({ direction = "up" })) -- swap window up
 hl.bind(mainMod .. " + ALT + j", hl.dsp.window.swap({ direction = "down" })) -- swap window down
 
--- Switch workspaces / move active window with mainMod (+ SHIFT) + [1-9]
--- Super+N is workspace id N (holes allowed; the closed set is 1-9). Each id is locked to its monitor's block by
--- screens.lua, so Super+N moves focus to that monitor.
+-- Super+1–0 go to workspaces 1–10 and Super+Shift+1–0 send the window
+-- there, as upstream's example config binds them. Nothing ties a number to
+-- a display: a missing workspace opens on the display you are on, and
+-- Super+N jumps to the display that holds N.
 local function focus_workspace(n)
     hl.dispatch(hl.dsp.focus({ workspace = n }))
 end
-for i = 1, 9 do
-    hl.bind(mainMod .. " + " .. i, function() focus_workspace(i) end) -- go to workspace
-    hl.bind(mainMod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i })) -- send window to workspace
+for i = 1, 10 do
+    local key = i % 10 -- 10 is the 0 key
+    hl.bind(mainMod .. " + " .. key, function() focus_workspace(i) end) -- go to workspace
+    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i })) -- send window to workspace
 end
-
--- Super+0 / Super+Shift+0: empty workspace on the focused display.
--- Free means an id in this monitor's block (screens.lua, closed set 1-9)
--- with no windows (a missing id counts). slots_by_monitor is the same plan
--- apply() locks ids to, so with one external on the right it is laptop 1-5
--- and external 6-9. Super+0 hops there; Super+0 again returns to the
--- workspace it left (same round trip as Super+N).
--- Super+Shift+0 sends the window, focus following, matching Super+Shift+N.
-local function focused_monitor_name()
-    for _, m in ipairs(hl.get_monitors() or {}) do
-        if m.focused then
-            return m.name
-        end
-    end
-end
-
-local function first_free_workspace()
-    local mon = focused_monitor_name()
-    if mon == nil then return end
-    local by_mon = monitors.slots_by_monitor and monitors.slots_by_monitor() or {}
-    for _, i in ipairs(by_mon[mon] or {}) do
-        local ws = hl.get_workspace(i)
-        if ws == nil or (ws.windows or 0) == 0 then
-            return i
-        end
-    end
-end
-
--- Windows on the focused workspace. Unknown counts as busy so Super+0 does
--- not treat a half-queried session as "already on empty".
-local function focused_workspace_windows()
-    local ws = hl.get_active_workspace()
-    if not ws then return 1 end
-    return ws.windows or 0
-end
-
-local function focused_workspace_id()
-    local ws = hl.get_active_workspace()
-    return ws and tonumber(ws.id) or nil
-end
-
--- Super+0 hop origin. Empty Super+0 goes here; busy Super+0 records here
--- then hops to the free slot.
-local hop_return_to
-
-hl.bind(mainMod .. " + 0", function() -- hop to an empty workspace, or back
-    local here = focused_workspace_id()
-    if focused_workspace_windows() == 0 then
-        local back = hop_return_to
-        hop_return_to = nil
-        if back and here and back ~= here and hl.get_workspace(back) then
-            focus_workspace(back)
-        elseif here then
-            focus_workspace(here) -- Super+4 style: back_and_forth
-        end
-        return
-    end
-    local target = first_free_workspace()
-    if target == nil then
-        hl.notification.create({ text = "No free workspace on this display", timeout = 1500, icon = "info" })
-        return
-    end
-    hop_return_to = here
-    focus_workspace(target)
-end)
-
-hl.bind(mainMod .. " + SHIFT + 0", function() -- send window to empty workspace on this display
-    local target = first_free_workspace()
-    if target == nil then
-        hl.notification.create({ text = "No free workspace on this display", timeout = 1500, icon = "info" })
-        return
-    end
-    hl.dispatch(hl.dsp.window.move({ workspace = target }))
-end)
 
 -- Super+Shift+[ / ]: the window gets a workspace of its own right before /
--- after this one, and the workspaces past it shift over to make room (from
--- 1, [ puts it at 1 and everything moves up). A window alone on its
--- workspace trades places with the neighbour instead. Focus follows.
--- workspace_pack.lua (move_window_beside) plans and moves.
+-- after this one, numbers past it shifting up to make room (from 1, [ puts
+-- it at 1 and everything moves up). A window alone on its workspace trades
+-- places with the neighbour on this display instead. Focus follows.
+-- workspace_insert.lua plans and renumbers.
 local function move_window_beside(dir)
     if ok_ws then workspaces.move_window_beside(dir) end
 end
 hl.bind(mainMod .. " + SHIFT + bracketleft",  function() move_window_beside(-1) end) -- window to a new workspace before this one
 hl.bind(mainMod .. " + SHIFT + bracketright", function() move_window_beside(1) end)  -- window to a new workspace after this one
 
--- Super+Ctrl+[ / ]: this whole workspace trades places with the one before /
--- after it. Super+Ctrl+0: it moves to the end, the ones after it closing up
--- (Super+Shift+0 for a workspace). Renumbered in place (change_id), so the
--- layout holds and the view stays on it.
-hl.bind(mainMod .. " + CTRL + bracketleft",  function() if ok_ws then workspaces.move_workspace(-1) end end) -- workspace one place earlier
-hl.bind(mainMod .. " + CTRL + bracketright", function() if ok_ws then workspaces.move_workspace(1) end end)  -- workspace one place later
-hl.bind(mainMod .. " + CTRL + 0", function() if ok_ws then workspaces.move_workspace_to_end() end end)       -- workspace to the end
-
--- Move all windows in active workspace to target workspace with mainMod + CTRL + [1-9]
-for i = 1, 9 do
-    hl.bind(mainMod .. " + CTRL + " .. i, -- send every window here to workspace
+-- Move all windows in active workspace to target workspace with mainMod + CTRL + [1-0]
+for i = 1, 10 do
+    local key = i % 10
+    hl.bind(mainMod .. " + CTRL + " .. key, -- send every window here to workspace
         hl.dsp.exec_cmd("~/.local/bin/hypr-move-workspace-to " .. i))
 end
 
 -- Swap every window here with every window on target workspace with
--- mainMod + ALT + [1-9]. Rearranges which stack sits at which Super+N.
--- Window lists, not ids: screens.lua owns id → output, and workspace_pack.lua
--- packs on workspace.removed — both would undo a change_id swap. Snapshot
--- then move, so it holds across monitors. Empty target is a send (Ctrl+N).
-for i = 1, 9 do
-    hl.bind(mainMod .. " + ALT + " .. i, -- swap windows here with workspace
+-- mainMod + ALT + [1-0]. Rearranges which stack sits at which Super+N.
+-- Snapshot then move, so it holds across monitors. Empty target is a send
+-- (Ctrl+N).
+for i = 1, 10 do
+    local key = i % 10
+    hl.bind(mainMod .. " + ALT + " .. key, -- swap windows here with workspace
         hl.dsp.exec_cmd("~/.local/bin/hypr-swap-workspace-with " .. i))
 end
 
@@ -592,17 +508,12 @@ hl.bind(mainMod .. " + CTRL + period", hl.dsp.exec_cmd("~/.local/bin/hypr-move-w
 -- Smiley key (F2), sent by the firmware as Ctrl+Alt+Shift+Super+Space: free
 -- since confetti was dropped (2026-11-23).
 
--- Re-apply monitor layout + workspace assignments (fixes stranded workspaces)
-hl.bind(mainMod .. " + CTRL + R", function() monitors.apply() end) -- re-apply monitor layout
-
 -- Display key (F1), which the firmware sends as Super+P: nwg-displays
 -- (arrangement, resolution, scale, on/off, mirror), which saves its rules to
 -- monitors.lua. Super+; reaches it through quick settings too.
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("nwg-displays")) -- displays (F1)
 
 -- Scroll through existing workspaces on this monitor with mainMod + scroll.
--- m+1/m-1, not e+1/e-1: e walks all monitors and empty/missing ids can mint
--- workspaces outside the closed 1-9 set.
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "m+1" })) -- next workspace on this display
 hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "m-1" })) -- previous workspace on this display
 
@@ -610,11 +521,11 @@ hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "m-1" })) -- prev
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
--- Move project (all windows + name) to next/prev monitor's empty slot
-hl.bind(mainMod .. " + SHIFT + right", hl.dsp.exec_cmd("~/.local/bin/hypr-move-project next"))
-hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.exec_cmd("~/.local/bin/hypr-move-project prev"))
+-- Move this workspace to the next/prev monitor (as Super+Ctrl+, / .)
+hl.bind(mainMod .. " + SHIFT + right", hl.dsp.exec_cmd("~/.local/bin/hypr-move-ws-monitor +1")) -- workspace to the next monitor
+hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.exec_cmd("~/.local/bin/hypr-move-ws-monitor -1")) -- workspace to the previous monitor
 
--- Sequential workspace navigation (desktop-contained, non-empty only)
+-- Sequential workspace navigation (this monitor, non-empty only)
 hl.bind(mainMod .. " + Tab",         hl.dsp.exec_cmd("~/.local/bin/hypr-tab-nonempty")) -- next non-empty workspace
 hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd("~/.local/bin/hypr-tab-nonempty prev")) -- previous non-empty workspace
 
@@ -733,7 +644,7 @@ hl.window_rule({
 
 -- Claude's Playwright browser (~/.claude/playwright-mcp.json launches Chrome
 -- with --class=playwright). Silent on its own named workspace, a normal one
--- (a special workspace always overlays 1-9): it shows in the bar while Chrome is
+-- (a special workspace overlays the others): it shows in the bar while Chrome is
 -- open, switching to it replaces the screen like any other, and it vanishes
 -- when Chrome closes. no_initial_focus only covers the first map. Chrome asks
 -- for activation again on a new tab or tab select, and misc.focus_on_activate
@@ -855,10 +766,11 @@ hl.window_rule({
 
 -- wallhelper (wallhelper #24): a strip along the bottom of an empty
 -- workspace, so the wallpaper above it is the preview. 226 is the app's
--- STRIP_H. Opened over windows, it hops to this display's first free slot
--- (as Super+0 does) and goes back when it closes. A window can only be
--- moved once it has mapped, so the strip may show for a frame where it
--- opened.
+-- STRIP_H. Opened over windows, it hops to the lowest unused workspace
+-- number, which opens on this display, and goes back when it closes. Not
+-- the built-in "emptym": without workspace rules it can pick another
+-- display's empty workspace. A window can only be moved once it has
+-- mapped, so the strip may show for a frame where it opened.
 hl.window_rule({
     name  = "wallhelper-strip",
     match = { class = [[^(dev\.jaeho\.Wallhelper)$]] },
@@ -871,13 +783,20 @@ hl.window_rule({
 
 local wallhelper_came_from
 
+local function first_unused_workspace()
+    local id = 1
+    while hl.get_workspace(tostring(id)) do
+        id = id + 1
+    end
+    return id
+end
+
 hl.on("window.open", function(w)
     if w.class ~= "dev.jaeho.Wallhelper" then return end
     wallhelper_came_from = nil
     local here = w.workspace
     if here == nil or (here.windows or 0) <= 1 then return end
-    local target = first_free_workspace()
-    if target == nil then return end
+    local target = first_unused_workspace()
     wallhelper_came_from = here.id
     hl.dispatch(hl.dsp.window.move({ workspace = target, window = w }))
 end)
