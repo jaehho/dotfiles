@@ -195,7 +195,7 @@
   "autoMode": {
     "soft_deny": [
       "$defaults",
-      "Bash(sudo pacman:*) — privileged package operations; CLAUDE.md states sudo should never be run directly by the agent, prefer flagging for owner-run script instead"
+      "Bash(sudo pacman:*) — privileged package operations; AGENTS.md states sudo should never be run directly by the agent, prefer flagging for owner-run script instead"
     ],
     "environment": [
       "### Org-wide",
