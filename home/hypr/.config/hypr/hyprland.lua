@@ -521,10 +521,6 @@ hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "m-1" })) -- prev
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
--- Move this workspace to the next/prev monitor (as Super+Ctrl+, / .)
-hl.bind(mainMod .. " + SHIFT + right", hl.dsp.exec_cmd("~/.local/bin/hypr-move-ws-monitor +1")) -- workspace to the next monitor
-hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.exec_cmd("~/.local/bin/hypr-move-ws-monitor -1")) -- workspace to the previous monitor
-
 -- Sequential workspace navigation (this monitor, non-empty only)
 hl.bind(mainMod .. " + Tab",         hl.dsp.exec_cmd("~/.local/bin/hypr-tab-nonempty")) -- next non-empty workspace
 hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.exec_cmd("~/.local/bin/hypr-tab-nonempty prev")) -- previous non-empty workspace
