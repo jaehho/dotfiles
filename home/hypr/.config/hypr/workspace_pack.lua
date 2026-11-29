@@ -296,11 +296,13 @@ local function reclaim_strays()
             end
             -- If the stray is on screen, hop to its replacement so Hyprland
             -- reaps the empty one.
+            -- active_workspace is a userdata on 0.57, and set_workspace
+            -- takes a string, never a table (see screens.lua's sweep).
             local live = name and hl.get_monitor(name)
             local active = live and live.active_workspace
-            local id = active and (type(active) == "table" and active.id or active)
+            local id = active and (type(active) == "number" and active or active.id)
             if id == ws.id then
-                live:set_workspace({ workspace = tostring(target) })
+                live:set_workspace(tostring(target))
             end
         end
     end
