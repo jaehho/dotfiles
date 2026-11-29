@@ -237,15 +237,12 @@ local function apply()
         -- off anything that is not already a number.
         local id = active and (type(active) == "number" and active or active.id)
         if id and assigned[id] ~= m.name and default then
-            -- set_workspace({ workspace = "N" }) does nothing when N exists
-            -- already (0.57.1, checked live); the workspace object works. The
-            -- table form is only good for creating it.
-            local home = hl.get_workspace(tostring(default))
-            if home then
-                now:set_workspace(home)
-            else
-                now:set_workspace({ workspace = tostring(default) })
-            end
+            -- set_workspace takes a workspace object, a string or a number,
+            -- and finds or creates it (LuaMonitor.cpp, 0.57.2). A table is
+            -- rejected ("expected a workspace object or selector") and
+            -- nothing moves: with no workspace 6 yet, a new monitor stayed
+            -- on 10.
+            now:set_workspace(tostring(default))
             swept = true
         end
     end
