@@ -18,7 +18,6 @@ Everything the result depends on is a parameter: a cutoff, a column name, a seed
 - The name is a verb phrase for what it does (`place_cells`, `read_annotations`, `draw_cluster_map`), so the value it returns takes the noun (`placed_cells = place_cells(...)`) and a variable never needs a second name for its thing. It reads well at the call site (`select_rows(table, start, stop)`) and promises neither less nor more than the function does. No catch-all words (`output`, `process`, `get`, `data`).
 - Parameters are named for their role (`window_size`, not `n`), options are keyword-only, and a function asks for no more than its body uses.
 - It returns a `NamedTuple`, a dataclass, or a frame whose columns the docstring lists, not a dict with string keys, and never `None` or a sentinel for failure.
-- A precondition the types cannot state raises a `ValueError` that says which.
 
 ## One level of abstraction
 
