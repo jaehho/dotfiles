@@ -21,4 +21,4 @@ Everything the result depends on is a parameter, the current time included. A de
 
 ## One level of abstraction
 
-A body calls smaller named functions instead of mixing levels; a comment that labels a section of the body marks a piece to name. Reuse what the caller already computes (a CCDF, an overlap index); a second copy drifts. Producing data and acting on it (plotting, writing) are two functions.
+A body calls smaller named functions instead of mixing levels; a comment that labels a section of the body marks a piece to name. Reuse what the caller already computes; a second copy drifts. Producing data and acting on it (plotting, writing) are two functions.
