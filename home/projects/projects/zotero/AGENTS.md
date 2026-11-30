@@ -1,6 +1,6 @@
 # Zotero plugins
 
-Start agent sessions at **this directory** (`~/projects/zotero`) for all Zotero plugin work, so shared docs stay in one project and this file loads: Codex and Antigravity stop at a child repo's git root and would miss it. Each child is its own git repo (separate GitHub releases): `zotero-citegraph/` (citation graph) and `zotero-tray/` (tray icon instead of quitting). Both are plain-JS bootstrap plugins with no TypeScript or scaffold, so the MCP's `zotero_scaffold_*` tools are unused. `make help` lists each repo's targets.
+Start agent sessions at **this directory** (`~/projects/zotero`) for all Zotero plugin work, so shared docs stay in one project and this file loads: Codex and Antigravity stop at a child repo's git root and would miss it. Each child is its own git repo (separate GitHub releases): `zotero-citegraph/` (citation graph), `zotero-tray/` (tray icon instead of quitting) and `zotero-annotation-images/` (tagged image annotations as PNG files). All three are plain-JS bootstrap plugins with no TypeScript or scaffold, so the MCP's `zotero_scaffold_*` tools are unused. `make help` lists each repo's targets.
 
 ## Shared rules
 
