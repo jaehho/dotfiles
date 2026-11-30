@@ -9,17 +9,17 @@ A primer explains one subject from the literature: a method, a dataset, or the p
 - Open with `# <Subject>` and a paragraph saying what the primer covers and which papers it draws on, linked.
 - Then one section per concept or step, in the order a reader needs them. For a body of papers, follow the order the work was built (the data, then the methods on it) and say in each section how this paper builds on the ones before.
 - A section opens with what it explains and why the subject needs it. Before each figure, one sentence says what to look at; after it, one sentence says what it showed. Between figures, two or three sentences at most.
-- Every idea comes as a figure, a diagram, or a display equation. A display equation is worked once on numbers shown beside it, from the paper, the lab's data, or the section's toy where it has one.
+- Every idea comes as a figure, a diagram, or a display equation. A display equation is worked once on numbers shown beside it, from the paper, the lab's data, or the section's worked example where it has one.
 
 ## Figures
 
 - The papers' own figures come first, from their best copy and credited (SKILL.md, Figures, and its figures reference).
 - Draw a figure only where no paper has one, or where another view of the same thing helps: the lab's data through the paper's method, two papers' figures side by side, a quantity a paper gives only in a table.
-- A diagram follows the schematics rules (SKILL.md, Figures, and its figures reference). Its few made-up units are a diagram, not a toy example.
+- A diagram follows the schematics rules (SKILL.md, Figures, and its figures reference). Its few made-up units are a diagram, not a worked example.
 
-## Toy examples
+## Worked examples
 
-A toy is for a general method that a small example shows whole (PCA, kernel regression, a convolution): built so the answer is known, small enough to see whole, and then run through the project's code, or the library the method is usually computed with, to show it agrees. A primer on papers teaches through their figures and data and has no toy.
+A worked example is for a general method that a small example shows whole (PCA, kernel regression, a convolution): built so the answer is known, small enough to see whole, and then run through the project's code, or the library the method is usually computed with, to show it agrees. A primer on papers teaches through their figures and data and has no worked example.
 
 ## Claims
 
