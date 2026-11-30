@@ -65,7 +65,7 @@ For a question notebook (its question, background, expectations, analysis sectio
 
 ## Figures
 
-- Keep aesthetics at the defaults. Set one base look in the setup cell; a plot states a size, color, marker, or line width only when the data or the reader needs it, with a short comment why. One color per category, the same in every figure.
+- Keep aesthetics at the defaults. Set one base look in the setup cell; a plot states a size, color, marker, or line width only when the data or the reader needs it. One color per category, the same in every figure.
 - Pick the library whose defaults already do what the chart needs; when a chart needs code to imitate another library's default, switch. plotly for a chart the reader zooms into (its drag zooms to a box, a thin box zooms one axis, a double click resets, `matches` links the panels' axes) and for 3D and WebGL; altair for a chart that maps columns to encodings and is not zoomed (Vega-Lite zooms only on the wheel), up to a few thousand marks, aggregated beyond that; matplotlib for figures placed mark by mark and large point clouds.
 - Draw distributions, comparisons, and fits on the data; keep tables for exact values a reader will look up.
 - Show groups side by side; a dropdown that shows one group at a time hides the comparison. A slider or dropdown fits only where changing a parameter is the lesson (a noise level, a sample size).
