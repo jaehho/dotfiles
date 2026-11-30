@@ -5,7 +5,7 @@ description: Rules for writing or editing marimo notebooks used for scientific o
 
 # Research marimo notebooks
 
-Notebooks are the lab record. Every number traces to code, a data file or a cited source, and every choice to a stated reason. Each thing has one source that the rest refers to: a constant is defined once and named, never restated as a path, id or threshold; a file is read in one cell and passed on; a kind of chart is drawn one way, exports included; a range or limit is derived from the data rather than typed. A second copy drifts.
+Notebooks are the lab record. Every number traces to code, a data file or a cited source, and every choice to a stated reason. Each thing has one source that the rest refers to: a constant is defined once and named, never restated; a file is read in one cell and passed on; a kind of chart is drawn one way, exports included; a range or limit is derived from the data rather than typed. A second copy drifts.
 
 Project facts (layout, file names, datasets, ids, thresholds, palette) belong to the project: read its `AGENTS.md` and `.claude/rules/` first, and where they differ from this skill, follow the project.
 
