@@ -60,7 +60,7 @@ For a question notebook (its question, background, expectations, analysis sectio
 - Define a variable in the cell where the prose first needs it, and say in the prose what each package function that cell calls does. A filter or reshape that the code shows plainly needs no sentence.
 - Explain a method as a whole first, in plain words and with a schematic, then give each step a section that adds its detail. A section opens with what it does and why, not with a run of facts.
 - Explanatory text is a markdown cell in complete sentences, not a comment at the top of a code cell. Comments stay for a choice at its site and stay short; a constant's comment names its role and where its value comes from, and the options considered go in the markdown where the reader meets the choice.
-- Say each thing once, where it is used. A figure's intro says what is drawn and what to look at, not what the legend and axis labels already say.
+- Say each thing once, where it is used. Prose does not repeat what a figure or table already shows (what is drawn, its legend and axis labels, the values in it); it says what to look at, and gives an intuitive reading only where the figure alone would not.
 - Scientific history (what was expected, found, and now thought) belongs in the notebook. Code and debugging history goes in GitHub issues, and a notebook never cites an issue number. Where there is a real choice, state the options and why this one, in present tense; a comment that reads like a postmortem is cut or moved to an issue.
 
 ## Figures
