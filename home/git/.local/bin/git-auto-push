@@ -39,7 +39,12 @@ other=$(git log --format='%aE' HEAD 2>/dev/null | while read -r email; do
 done)
 [ -n "$other" ] && exit 0
 
-log=$(git rev-parse --path-format=absolute --git-common-dir)/auto-push.log
+git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+log=$git_dir/auto-push.log
+# Read now: while the job below waits its turn, a commit can move HEAD
+# and an earlier job's push can move origin's copy of the branch.
+head=$(git rev-parse HEAD)
+upstream=$(git rev-parse --quiet --verify "refs/remotes/origin/$branch")
 if [ -f "$log" ] && [ "$(wc -l <"$log")" -gt 1000 ]; then
 	tail -n 500 "$log" >"$log.tmp" && mv "$log.tmp" "$log"
 fi
@@ -47,18 +52,22 @@ echo "git-auto-push: pushing $branch to origin in the background (log: $log)" >&
 
 # The redirections keep git's pipes out of the background job, so git
 # (and lazygit, which waits for the hook's output to end) returns now.
+# The lock runs one job at a time, each pushing the branch as it stands
+# when its turn comes, so the last job sends the newest commit; jobs run
+# together could let an older push land last and leave origin behind.
 (
+	flock 9
 	echo "$(date '+%F %T') $event $branch"
 	merged=
-	if [ "$event" = merge ] && git rev-parse --quiet --verify HEAD^2 >/dev/null; then
+	if [ "$event" = merge ] && git rev-parse --quiet --verify "$head^2" >/dev/null; then
 		default=$(git ls-remote --symref origin HEAD |
 			sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')
 		if [ -n "$default" ] && [ "$branch" = "$default" ]; then
 			for ref in $(git for-each-ref --format='%(refname:strip=3)' \
-				--points-at HEAD^2 refs/remotes/origin/); do
+				--points-at "$head^2" refs/remotes/origin/); do
 				[ "$ref" = HEAD ] || [ "$ref" = "$default" ] && continue
-				git merge-base --is-ancestor "refs/remotes/origin/$ref" \
-					"refs/remotes/origin/$default" && continue
+				[ -n "$upstream" ] && git merge-base --is-ancestor \
+					"refs/remotes/origin/$ref" "$upstream" && continue
 				merged="$merged $ref"
 			done
 		fi
@@ -67,4 +76,4 @@ echo "git-auto-push: pushing $branch to origin in the background (log: $log)" >&
 	for ref in $merged; do
 		git push origin --delete "$ref"
 	done
-) </dev/null >>"$log" 2>&1 &
+) 9>"$git_dir/auto-push.lock" </dev/null >>"$log" 2>&1 &
