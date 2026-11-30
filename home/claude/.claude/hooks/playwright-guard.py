@@ -78,14 +78,20 @@ def descendants(root: int) -> list[int]:
 
 
 def servers_below(claude: int) -> list[int]:
-    """Processes below claude whose command line names the MCP server."""
+    """Processes below claude that run the MCP server.
+
+    Only the program and the script it runs (argv[0] and argv[1]) are
+    checked, because the server's Chrome processes also carry the mark,
+    in their --user-data-dir under ms-playwright-mcp, without the config
+    variable, and would block every call once the browser was open.
+    """
     out = []
     for pid in descendants(claude):
         try:
             argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
         except OSError:
             continue
-        if any(SERVER_MARK in a.decode(errors="replace") for a in argv):
+        if any(a.decode(errors="replace").endswith(SERVER_MARK) for a in argv[:2]):
             out.append(pid)
     return out
 
