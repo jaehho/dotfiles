@@ -14,6 +14,9 @@ return {
     dependencies = { 'selimacerbas/live-server.nvim' },
     opts = {
       default_theme = 'dark',
+      -- The default, 'takeover', shares one server between nvims, and one
+      -- that joins it opens no tab, so a closed tab stays closed.
+      instance_mode = 'multi',
       hooks = {
         on_start = function() vim.g.markdown_preview_on = true end,
         on_stop = function() vim.g.markdown_preview_on = false end,
