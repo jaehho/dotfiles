@@ -9,7 +9,7 @@
 - Dataframes: polars, not pandas; convert where a library hands back pandas.
 - Progress: work a person waits on shows its progress, so consider a bar whenever you write such work, in marimo (`mo.status.progress_bar`, or `mo.status.spinner` where nothing can be counted) or a terminal (the project's progress library, else rich's `Progress`). Design it from the work, as NN/g's guidance does (nngroup.com/articles/progress-indicators): nothing under about a second, a spinner with a line on what it is doing up to about 10 s, and past that a bar that counts the unit a person thinks in (cells, files, batches, bytes for a download), with the total known up front so it shows `M of N`, the rate and the time left. Many short iterations get one bar, redrawn a few times a second; a few long ones get a bar per stage or the current item's name in its title, since a bar that moves once a minute looks hung; nest a bar only for inner work that is long itself. Leave a one-line result when done, and where output goes to a file or log, print a line per stage instead (rich writes only the finished bar there).
 - Lint config lives in each project (its ruff settings, `.markdownlint.yaml` at the root), never in `$HOME` or pinned in an editor, and linters run with that config, not with ad hoc rule selections (`ruff check --select RUF100 --fix` deletes `# noqa` markers for rules it did not select; add `RUF100` with `--extend-select`).
-- Prose is not hard-wrapped: a paragraph in a markdown cell, README, doc, or note is one line, and a list item is one line.
+- Prose is not hard-wrapped (code comments and docstrings follow the project's line length): a paragraph is one line, and so is a list item.
 
 ## Working
 
