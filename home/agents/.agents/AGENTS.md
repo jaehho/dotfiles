@@ -30,7 +30,7 @@
 
 ## Projects
 
-- Add a test when a rule breaks silently and is cheap to check (network boundaries, path literals, imported helpers). Don't test style, prose, or section conventions; research needs room to move.
+- Add a test when a rule breaks silently and is cheap to check. Don't test style, prose, or section conventions; research needs room to move.
 - A code comment states only what a reader fluent in the language and the project cannot get from the code, its names, its docstrings or git: a reason that keeps the next edit from breaking something. Make the code say the rest. Keep the count of comments low, not the comments short: one that stays is plain, complete sentences that name what they are about. Tool directives (`# noqa`) are not comments.
 - Leave a parameter at its default (the library's or the function's) unless a reason calls for another value, and then give that value a name for its role. Name a value too when it recurs or when the code around it does not say what it means, such as a font size. Define it once, at the closest common parent of everything that uses it, so every user reads the same definition, and use the name wherever that role appears, so values of one role match and the name says why one differs. A value no default covers, used once where its context makes it clear, such as a coordinate that places one mark, stays a literal.
 - When a change repeats across similar things (notebooks, modules, the same bug in several places, a batch written to my data such as annotations), make it in one instance first and wait for my verdict before the rest. Distinct pieces of a plan I already approved go together.
