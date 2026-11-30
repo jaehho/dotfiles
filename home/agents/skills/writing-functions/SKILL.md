@@ -11,7 +11,7 @@ Before writing one, look for a similar function in the project and reuse it. Ext
 
 ## Honest
 
-Everything the result depends on is a parameter: a cutoff, a column name, a seed, the current time. A default is fine (`cutoff: int = MIN_COUNT`); reading a setup constant, the project's config module, a global, or the clock in the body is not. Files, the network, and writes belong to the shell (the loaders, the fetch code, a script's top level), which calls honest functions. If a test would need a mock or a fixture file, look for what the body reads that is not a parameter. A figure function may read the base look (theme, palette) set once at startup.
+Everything the result depends on is a parameter, the current time included. A default is fine (`cutoff: int = MIN_COUNT`); reading a value from outside the function in its body is not. Files, the network, and writes belong to the shell (the loaders, the fetch code, a script's top level), which calls honest functions. If a test would need a mock or a fixture file, look for what the body reads that is not a parameter. A figure function may read the base look (theme, palette) set once at startup.
 
 ## Clear to the caller
 
