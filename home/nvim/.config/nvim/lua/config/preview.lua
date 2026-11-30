@@ -242,12 +242,7 @@ function M.toggle()
     -- vimtex continuous compile; <localLeader>lv opens the PDF viewer
     vim.cmd 'VimtexCompile'
   elseif ft == 'markdown' then
-    -- selimacerbas has start/stop, not Toggle; hooks set markdown_preview_on.
-    if vim.g.markdown_preview_on then
-      vim.cmd 'MarkdownPreviewStop'
-    else
-      vim.cmd 'MarkdownPreview'
-    end
+    vim.cmd 'MdKite toggle'
   elseif ft == 'python' then
     if is_marimo_notebook() then
       local src = vim.api.nvim_buf_get_name(0)
