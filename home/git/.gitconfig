@@ -28,6 +28,15 @@
 	rebase = false
 [push]
 	autoSetupRemote = true
+# Push each commit and merge in a repo of mine as it is made, and drop a
+# merged branch's copy on origin (git-auto-push says when a repo is mine).
+# Configured hooks run even where a repo sets its own core.hooksPath.
+[hook "auto-push-commit"]
+	event = post-commit
+	command = ~/.local/bin/git-auto-push commit
+[hook "auto-push-merge"]
+	event = post-merge
+	command = ~/.local/bin/git-auto-push merge
 [diff]
 	colorMoved = default
 [merge]

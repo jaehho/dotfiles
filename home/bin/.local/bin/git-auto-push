@@ -1,0 +1,70 @@
+#!/bin/sh
+# Push the branch just committed to or merged into, in a repo of mine,
+# so no commit waits on a separate push. ~/.gitconfig runs this as the
+# configured hooks auto-push-commit (post-commit, `git-auto-push commit`)
+# and auto-push-merge (post-merge, `git-auto-push merge`); configured
+# hooks also run in a repo that sets its own core.hooksPath.
+#
+# A repo is mine when origin is under github.com/jaehho/ and every
+# author is me (user.email, or jaehho's GitHub noreply address) or a bot.
+# After a merge into origin's default branch, the merged branch's copy
+# on origin is deleted, unless that default branch already had it.
+# The push runs in the background, so git returns at once; its output
+# goes to auto-push.log in the repo's git folder. GIT_AUTO_PUSH=0 turns
+# it off for one command.
+
+[ "${GIT_AUTO_PUSH:-1}" = 0 ] && exit 0
+event=$1
+
+# A detached HEAD is a rebase, a bisect or a checked-out commit.
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
+
+# The configured URL, before any insteadOf rewrite.
+case $(git config --get remote.origin.url) in
+*github.com[:/]jaehho/*) ;;
+*) exit 0 ;;
+esac
+
+# Stop at the first other author, so a large fork is not read whole.
+me=$(git config user.email)
+other=$(git log --format='%aE' HEAD 2>/dev/null | while read -r email; do
+	case $email in
+	"$me" | jaehho@users.noreply.github.com | *+jaehho@users.noreply.github.com) ;;
+	*'[bot]'*) ;;
+	*)
+		echo "$email"
+		break
+		;;
+	esac
+done)
+[ -n "$other" ] && exit 0
+
+log=$(git rev-parse --path-format=absolute --git-common-dir)/auto-push.log
+if [ -f "$log" ] && [ "$(wc -l <"$log")" -gt 1000 ]; then
+	tail -n 500 "$log" >"$log.tmp" && mv "$log.tmp" "$log"
+fi
+echo "git-auto-push: pushing $branch to origin in the background (log: $log)" >&2
+
+# The redirections keep git's pipes out of the background job, so git
+# (and lazygit, which waits for the hook's output to end) returns now.
+(
+	echo "$(date '+%F %T') $event $branch"
+	merged=
+	if [ "$event" = merge ] && git rev-parse --quiet --verify HEAD^2 >/dev/null; then
+		default=$(git ls-remote --symref origin HEAD |
+			sed -n 's|^ref: refs/heads/\(.*\)\tHEAD$|\1|p')
+		if [ -n "$default" ] && [ "$branch" = "$default" ]; then
+			for ref in $(git for-each-ref --format='%(refname:strip=3)' \
+				--points-at HEAD^2 refs/remotes/origin/); do
+				[ "$ref" = HEAD ] || [ "$ref" = "$default" ] && continue
+				git merge-base --is-ancestor "refs/remotes/origin/$ref" \
+					"refs/remotes/origin/$default" && continue
+				merged="$merged $ref"
+			done
+		fi
+	fi
+	git push origin "$branch" || exit 1
+	for ref in $merged; do
+		git push origin --delete "$ref"
+	done
+) </dev/null >>"$log" 2>&1 &
