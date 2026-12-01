@@ -1,11 +1,11 @@
 ---
 name: marimo-research
-description: Rules for writing or editing marimo notebooks used for scientific or data-science research (data collection, analysis, figures), where the notebooks are the lab record. Use whenever starting a new research question, or creating, restructuring, or editing a research marimo notebook (a primer that teaches a subject from papers included), a project's notebooks/ folder, or a function in a package that notebooks import. Not for driving a live kernel (that is marimo-pair).
+description: Rules for writing or editing marimo notebooks used for scientific or data-science research (data collection, analysis, figures), where each notebook presents finished results to readers outside the project. Use whenever starting a new research question, or creating, restructuring, or editing a research marimo notebook (a primer that teaches a subject from papers included), a project's notebooks/ folder, or a function in a package that notebooks import. Not for driving a live kernel (that is marimo-pair).
 ---
 
 # Research marimo notebooks
 
-Notebooks are the lab record. Every number traces to code, a data file or a cited source, and every choice to a stated reason. Each thing has one source that the rest refers to: a constant is defined once and named, never restated; a file is read in one cell and passed on; a kind of chart is drawn one way, exports included; a range or limit is derived from the data rather than typed. A second copy drifts.
+A notebook presents finished results to readers who know only what it shows, as a short paper does, and is revised in place when its results change; how they were reached is kept in the exploration (below) and in git history. Every number traces to code, a data file or a cited source, and every choice to a stated reason. Each thing has one source that the rest refers to: a constant is defined once and named, never restated; a file is read in one cell and passed on; a kind of chart is drawn one way, exports included; a range or limit is derived from the data rather than typed. A second copy drifts.
 
 Project facts belong to the project: read its `AGENTS.md` and `.claude/rules/` first, and where they differ from this skill, follow the project.
 
@@ -61,7 +61,7 @@ For a question notebook (its question, background, expectations, and analysis se
 - Explain a method as a whole first, in plain words and with a schematic, then give each step a section that adds its detail. A section opens with what it does and why, not with a run of facts.
 - Explanatory text is a markdown cell in complete sentences, not a comment at the top of a code cell, written for a reader who does not read the code: it names nothing in the code and says what a step does to the data, not how the code does it. A code comment follows the global rule on comments, and the options considered for a choice go in the markdown where the reader meets the choice.
 - Say each thing once, where it is used. Prose does not repeat what a figure or table already shows (what is drawn, its legend and axis labels, the values in it); it says what to look at, and gives an intuitive reading only where the figure alone would not.
-- Scientific history (what was expected, found, and now thought) belongs in the notebook. Code and debugging history goes in GitHub issues, and a notebook never cites an issue number. Where there is a real choice, state the options and why this one, in present tense; a comment that reads like a postmortem is cut or moved to an issue.
+- A notebook says what is now thought, in present tense; what was expected or found along the way stays in the exploration and git history, and code and debugging history in GitHub issues. Where there is a real choice, state the options and why this one; a comment that reads like a postmortem is cut or moved to an issue.
 
 ## Figures
 
