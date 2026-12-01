@@ -1,8 +1,8 @@
 # Primers
 
-Read this when you write or extend a primer, or when a question notebook's background runs long. SKILL.md has the rules that always apply; this file has only what is specific to primers. The tutor skill builds its teaching notebook as a primer and adds what a session needs.
+Read this when you build or extend a subject's primer. The marimo-research skill has the rules that always apply to a marimo notebook; this file has only what is specific to primers, and [notebook.md](notebook.md) adds what a session needs.
 
-A primer explains one subject from the literature: a method, a dataset, or the papers a question builds on. It lets a question notebook keep its background to a few sentences, and it lets someone new to the subject follow it without a session. It is a reference notebook: present tense, no question, no new analysis. It goes in the closest common folder above the notebooks that link to it; until one links to it, in the area folder of its subject (ask when that is unclear), moving down when its readers appear. Like a data notebook, it names none of the notebooks that link to it. A primer needs no exploration first.
+A primer explains one subject from the literature: a method, a dataset, or the papers a question builds on. It lets someone new to the subject follow it without a session. It is a reference notebook: present tense, no question, no new analysis. It goes in the closest common folder above the notebooks that link to it; until one links to it, in the area folder of its subject (ask when that is unclear), moving down when its readers appear. Like a data notebook, it names none of the notebooks that link to it. A primer needs no exploration first.
 
 ## Shape
 
@@ -13,9 +13,9 @@ A primer explains one subject from the literature: a method, a dataset, or the p
 
 ## Figures
 
-- The papers' own figures come first, from their best copy and credited (SKILL.md, Figures, and its figures reference).
+- The papers' own figures come first, from their best copy and credited (the marimo-research skill's Figures section and its figures reference).
 - Draw a figure only where no paper has one, or where another view of the same thing helps: the lab's data through the paper's method, two papers' figures side by side, a quantity a paper gives only in a table.
-- A diagram follows the schematics rules (SKILL.md, Figures, and its figures reference). Its few made-up units are a diagram, not a worked example.
+- A diagram follows the schematics rules (the marimo-research skill's Figures section and its figures reference). Its few made-up units are a diagram, not a worked example.
 
 ## Worked examples
 
@@ -23,7 +23,7 @@ A worked example is for a general method that a small example shows whole (PCA, 
 
 ## Claims
 
-- Every claim is quoted from the work that established it (SKILL.md, Citations): a paper's own methods, definitions and results from that paper, background from its original. Where the original is not in Zotero, add it before quoting.
+- Every claim is quoted from the work that established it (the marimo-research skill's Citations section): a paper's own methods, definitions and results from that paper, background from its original. Where the original is not in Zotero, add it before quoting.
 - Say where a paper's account stops: a step it does not describe, a limit it states, data it did not have.
 - The lab's data enters only to show a paper's method on it, read as the Data rules say. A result about the lab's data belongs in a question notebook.
 

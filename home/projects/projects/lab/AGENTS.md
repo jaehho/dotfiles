@@ -23,7 +23,7 @@ Fly visual system and locomotion.
 - A notebook opens with `# Title` and a paragraph, which its home page card shows; an older question notebook with a `### Question` heading shows the paragraph under it instead. A question notebook's question is a `##` heading.
 - Notebooks are shared with people who have only the lab's site, not the project: a notebook never mentions an exploration or anything else the site does not publish (a note, an issue, a file outside `notebooks/` and the API reference), and gives its own reason for anything it takes from one.
 - `pyproject.toml` ignores `E501` in `notebooks/` (markdown cells are one line per paragraph), so keep code lines under 79 by hand or with `ruff format`. `W505` runs only under `src/`.
-- Notebooks link to each other as `uv run python tools/link_notebooks.py --fix` writes them, each `?file=` path relative to `notebooks/`, since the `<leader>tp` editor serves that folder and the site reads links from it too (#117), and `tests/test_notebook_links.py` checks every link, including that a notebook links to the one it belongs to. A data notebook and a primer (`primer_<subject>.py`) belong to no notebook and name none of their readers.
+- Notebooks link to each other as `uv run python tools/link_notebooks.py --fix` writes them, each `?file=` path relative to `notebooks/`, since the `<leader>tp` editor serves that folder and the site reads links from it too (#117), and `tests/test_notebook_links.py` checks every link, including that a notebook links to the one it belongs to. A data notebook belongs to no notebook and names none of its readers.
 
 ## Package (`src/lab/connectome`)
 
