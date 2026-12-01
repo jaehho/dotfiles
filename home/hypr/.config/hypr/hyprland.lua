@@ -474,8 +474,8 @@ for i = 1, 10 do
 end
 
 -- Super+Shift+[ / ]: the window gets a workspace of its own right before /
--- after this one, numbers past it shifting up to make room (from 1, [ puts
--- it at 1 and everything moves up). A window alone on its workspace trades
+-- after this one, numbers shifting up to make room (from 1, [ puts it at 1
+-- and everything moves up), or down where up would pass 10. A window alone on its workspace trades
 -- places with the neighbour on this display instead. Focus follows.
 -- workspace_insert.lua plans and renumbers.
 local function move_window_beside(dir)

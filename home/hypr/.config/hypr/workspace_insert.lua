@@ -8,22 +8,27 @@
 -- hl.dsp.workspace.change_id: the workspace keeps its windows, layout and
 -- display, only its number moves. Numbers are global and nothing ties one
 -- to a display (Hyprland's defaults), so the planners see every number in
--- use on any display. A shift moves a run of consecutive numbers up by
--- one, which keeps every display's order.
+-- use on any display. A shift moves a run of consecutive numbers by one,
+-- which keeps every display's order: up, or down when going up would pass
+-- the last number hyprland.lua binds a key to.
 
 local M = {}
 
--- Numbers from start up to the first free one move up by one, top first,
--- so each target is free when change_id asks for it (it refuses a number
--- in use).
-local function shift_up(start, busy)
-    local top = start
-    while busy[top] do
-        top = top + 1
+local LAST_BOUND = 10
+
+-- The run of numbers in use from start moves by one in direction by, the
+-- far end first, so each target is free when change_id asks for it (it
+-- refuses a number in use). nil when the run has no free number to move
+-- into from 1 to LAST_BOUND.
+local function shift(start, by, busy)
+    local free = start
+    while busy[free] do
+        free = free + by
     end
+    if free < 1 or free > LAST_BOUND then return nil end
     local steps = {}
-    for id = top - 1, start, -1 do
-        steps[#steps + 1] = { from = id, to = id + 1 }
+    for id = free - by, start, -by do
+        steps[#steps + 1] = { from = id, to = id + by }
     end
     return steps
 end
@@ -39,19 +44,23 @@ end
 -- { [n] = true } for every numbered workspace on any display. Both return
 -- change_id steps ({from=, to=}, in order).
 
--- Returns steps and the number left free for the window: here + 1 for
--- dir = 1, here - 1 for dir = -1 when that is free, else here itself with
--- here's own workspace shifting up (it takes its other windows along; the
--- window then moves back out). nil when here is not in mine.
+-- Returns steps and the number left free for the window: the one next to
+-- here on the dir side when it is free, else one made by shifting up, else
+-- by shifting down (a shifted workspace takes its windows along; the window
+-- then moves back out). nil when here is not in mine, or when 1 to
+-- LAST_BOUND are all in use.
 function M.plan_insert(here, mine, busy, dir)
     if not index_of(mine, here) then return nil end
-    if dir > 0 then
-        return shift_up(here + 1, busy), here + 1
+    local beside = here + dir
+    if beside >= 1 and beside <= LAST_BOUND and not busy[beside] then
+        return {}, beside
     end
-    if here > 1 and not busy[here - 1] then
-        return {}, here - 1
-    end
-    return shift_up(here, busy), here
+    -- The window goes between the numbers above - 1 and above.
+    local above = dir > 0 and here + 1 or here
+    local up = shift(above, 1, busy)
+    if up then return up, above end
+    local down = shift(above - 1, -1, busy)
+    if down then return down, above - 1 end
 end
 
 -- The lone window's case: here and its neighbour on this display trade

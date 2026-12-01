@@ -98,6 +98,21 @@ class InsertTest(unittest.TestCase):
     def test_before_when_previous_is_another_display(self):
         self.check(3, -1, {"laptop": [1, 3], "hdmi": [2]}, 3, [(3, 4)])
 
+    def test_shifts_down_rather_than_past_ten(self):
+        self.check(9, 1, {"laptop": [8, 9, 10]}, 9, [(8, 7), (9, 8)])
+
+    def test_after_the_tenth(self):
+        self.check(10, 1, {"laptop": [9, 10]}, 10, [(9, 8), (10, 9)])
+
+    def test_before_shifts_down_rather_than_past_ten(self):
+        self.check(10, -1, {"laptop": [9, 10]}, 9, [(9, 8)])
+
+    def test_all_ten_in_use(self):
+        every = list(range(1, 11))
+        for here in every:
+            for dir in (-1, 1):
+                self.assertIsNone(plan("insert", here, dir, every, every))
+
     def test_not_on_this_display(self):
         self.assertIsNone(plan("insert", 4, 1, [1, 2], [1, 2, 4]))
 
