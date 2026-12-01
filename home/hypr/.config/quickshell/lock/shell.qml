@@ -31,6 +31,10 @@ ShellRoot {
     // hypr-lock waits for this file: the compositor has the lock.
     readonly property string secureFile: Quickshell.env("XDG_RUNTIME_DIR") + "/qs-lock.secure"
 
+    Wallpaper {
+        id: paper
+    }
+
     Auth {
         id: auth
 
@@ -67,6 +71,9 @@ ShellRoot {
                 network: root.network
                 networkIcon: root.networkIcon
                 now: root.now
+                wallpaper: paper.file
+                photoTitle: paper.title
+                photoPlace: paper.place
                 onTypedText: text => auth.type(text)
                 onErased: all => auth.erase(all)
                 onSubmitted: auth.submit()

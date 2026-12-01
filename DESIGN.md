@@ -305,7 +305,7 @@ Depth is tone and edge, not lift. A sheet is the darkest plane on screen (`bg_di
 
 **Blur and glass.** Hyprland blurs at size 5 with 2 passes and vibrancy 0.1696, popups included. Layer rules blur behind the bar (with xray; its surface runs 640px down for its two sheets, menus and tips, and `ignore_alpha` keeps the blur to what it draws), and the hangul hint, each with `ignore_alpha 0.5`. The notification layers (`bar-notifications`, `bar-notification-center`), the launcher's (`bar-launcher`), the clipboard history's (`bar-clipboard`), the keybind sheet's (`bar-keybinds`) and the dash panel's (`bar-dash`) are not blurred, since their sheets are opaque, and have `no_anim`, as the polkit layer does, because they animate themselves. A rule's namespace is a full match, so the rule names each layer whole. Glass shows only where a surface is translucent: the bar islands (`bg0` at 0.88) and the hangul board (`bg_dim` at 0.72, so the hint reads over any window). Sheets at 0.985 are effectively opaque.
 
-**Scrim.** Only the polkit prompt dims the screen: black at 40%, faded in over 250ms.
+**Scrim.** Over a running session, only the polkit prompt dims the screen: black at 40%, faded in over 250ms. The lock screen shades its own wallpaper (Lock Screen).
 
 
 ### Depth Rules
@@ -464,10 +464,11 @@ The signature surface (`home/hypr/.config/quickshell/polkit/`), an approval shee
 
 The shell's own lock (`home/hypr/.config/quickshell/lock/`, #89), version A ("Lens") of the designs; `hypr-lock` starts it for hypridle and falls back to hyprlock if it hasn't locked within 3 s.
 
-- **Composition:** the session blurred and dimmed behind it (`bg_dim` if the capture never comes); the time in Mono 120px `fg` 23% down, the date under it in 20px `grey2`; the PIN field 52% down, once a PIN is being entered; the network and battery in Mono 13px `grey2` with their 18px symbols in the top right corner.
+- **Composition:** the day's wallpaper behind it, sharp at rest (`bg_dim` if there is none); the time in Mono 120px `fg` bottom left, the date under it in 20px `fg`; the photo's title (15px semibold) and place (13px) bottom right, from `wallhelper info`; the PIN field 52% down, once a PIN is being entered; the network and battery in Mono 13px `fg` with their 18px symbols in the top right corner. `bg_dim` shades fade in from the top and bottom edges behind the words.
+- **Veil:** while the field shows, the photo blurs and dims under `bg_dim` at 0.6, over 250ms.
 - **PIN field:** the Inputs field at 320×48, its edge `blue`, `green` on a face match, `red` after a wrong PIN; the typed PIN as 8px `fg` dots (drawn, so no input method stands in the way), "PIN" in `grey2` while empty. The field is invisible until the first key, fades in over 150ms, stays through the check and a wrong PIN, and fades out when erased to empty. Enter checks it, Backspace takes one back, Esc or Ctrl+U clears.
 - **Face unlock:** never in the PIN's way. Howdy runs beside the PIN check when the lock takes hold and on each wake; while it looks, the lens dot breathes at the laptop panel's top edge under the IR camera (as on the polkit sheet) and a `face` symbol breathes at the field's end; a match turns both `green` (`check_circle`), says "Recognized. Unlocking." and unlocks; a miss stops quietly.
-- **Lines under the field:** Label `grey2` for what face unlock is doing and "Checking…"; `yellow` "Caps Lock is on" with its symbol while the field shows; a wrong PIN (or faillock's lockout) is the red Status Band with its words in `fg`, and the field shakes as the polkit sheet does.
+- **Lines under the field:** Label `fg` for what face unlock is doing and "Checking…"; `yellow` "Caps Lock is on" with its symbol while the field shows; a wrong PIN (or faillock's lockout) is the red Status Band with its words in `fg`, and the field shakes as the polkit sheet does.
 - **Unlock:** the content fades over 150ms (exit), then the lock lets go.
 
 **Drift.** The hangul hint's Latin letters and shifted jamo measure 3.97:1 on their keys.

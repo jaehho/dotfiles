@@ -1,9 +1,10 @@
 // One screen of the lock (version A, "Lens", of the lock screen designs,
-// #89): the blurred session behind a big clock and the date, the PIN field
-// under them once a PIN is being entered, and the lens dot at the laptop panel's top edge, right under
-// the IR camera, while face unlock looks. A view only: shell.qml owns the
-// PIN, the two PAM checks and when to unlock, and hears the keys from
-// here.
+// #89), over the day's wallpaper: the clock and the date bottom left, the
+// photo's title and place bottom right, the PIN field at the centre once a
+// PIN is being entered (the photo blurs and dims behind it), and the lens
+// dot at the laptop panel's top edge, right under the IR camera, while face
+// unlock looks. A view only: shell.qml owns the PIN, the two PAM checks and
+// when to unlock, and hears the keys from here.
 //
 // The PIN field is drawn, not a TextInput: no input method (fcitx5 typing
 // Hangul) stands between the keys and the PIN, and every screen shows the
@@ -12,7 +13,6 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Services.UPower
-import Quickshell.Wayland
 
 Item {
     id: screenView
@@ -20,7 +20,6 @@ Item {
     // The screen this surface covers; the lens shows only on the laptop
     // panel, where the camera is.
     property var screen: null
-    property bool capture: true
     property int typed: 0
     // idle | checking | wrong | unlocking
     property string phase: "idle"
@@ -31,11 +30,17 @@ Item {
     property string network: ""
     property string networkIcon: "network_wifi"
     property date now: new Date()
+    // The photo's path, "" for none.
+    property string wallpaper: ""
+    property string photoTitle: ""
+    property string photoPlace: ""
 
     signal typedText(string text)
     signal erased(bool all)
     signal submitted
 
+    // The clock's and the caption's distance from the screen's edges.
+    readonly property int edge: 56
     readonly property bool panel: screen?.name === "eDP-1"
     readonly property color tone: face === "matched" ? Theme.colors.green : phase === "wrong" ? Theme.colors.red : Theme.colors.blue
     readonly property var battery: UPower.displayDevice
@@ -82,28 +87,76 @@ Item {
         event.accepted = true;
     }
 
-    // The session as it was, blurred and dimmed, as hyprlock showed it;
-    // bg_dim under it in case the capture never comes.
+    // The day's photo, sharp until a PIN is being entered; bg_dim under it
+    // while it loads, or if there is none.
     Rectangle {
         anchors.fill: parent
         color: Theme.colors.bg_dim
     }
 
-    ScreencopyView {
-        id: shot
+    Item {
         anchors.fill: parent
-        visible: false
-        captureSource: screenView.capture ? screenView.screen : null
+        opacity: photo.status === Image.Ready ? 1 : 0
+
+        Behavior on opacity {
+            Anim {}
+        }
+
+        Image {
+            id: photo
+            anchors.fill: parent
+            source: screenView.wallpaper !== "" ? "file://" + screenView.wallpaper : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+
+        Item {
+            anchors.fill: parent
+            opacity: screenView.prompting ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity {
+                Anim {}
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                source: photo
+                autoPaddingEnabled: false
+                blurEnabled: true
+                blur: 1
+                blurMax: 64
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0.6)
+            }
+        }
     }
 
-    MultiEffect {
-        anchors.fill: parent
-        visible: shot.hasContent
-        source: shot
-        blurEnabled: true
-        blur: 1
-        blurMax: 64
-        brightness: -0.45
+    // Shade behind the words at the top and bottom edges, so they read over
+    // a bright sky or snow.
+    Rectangle {
+        width: parent.width
+        height: 160
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0.85) }
+            GradientStop { position: 0.3; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0.72) }
+            GradientStop { position: 1; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0) }
+        }
+    }
+
+    Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 360
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0) }
+            GradientStop { position: 0.35; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0.6) }
+            GradientStop { position: 0.55; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0.75) }
+            GradientStop { position: 1; color: Theme.colors.withAlpha(Theme.colors.bg_dim, 0.88) }
+        }
     }
 
     Item {
@@ -143,12 +196,13 @@ Item {
         }
 
         Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.round(parent.height * 0.23)
+            id: clock
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: screenView.edge
             spacing: Theme.space.md
 
             Line {
-                anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatTime(screenView.now, "HH:mm")
                 mono: true
                 size: 120
@@ -156,10 +210,38 @@ Item {
             }
 
             Line {
-                anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatDate(screenView.now, "dddd, MMMM d")
                 size: 20
-                color: Theme.colors.grey2
+                color: Theme.colors.fg
+            }
+        }
+
+        // What the photo shows.
+        Column {
+            id: caption
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: screenView.edge
+            width: parent.width - clock.width - screenView.edge * 3
+            visible: photo.status === Image.Ready
+            spacing: Theme.space.xs
+
+            Line {
+                width: parent.width
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                text: screenView.photoTitle
+                size: Theme.font.title
+                weight: Font.DemiBold
+                color: Theme.colors.fg
+            }
+
+            Line {
+                width: parent.width
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                text: screenView.photoPlace
+                color: Theme.colors.fg
             }
         }
 
@@ -249,7 +331,7 @@ Item {
                 width: Math.max(field.width, words.implicitWidth + Theme.space.sm * 3 + Theme.icon.small)
                 height: words.implicitHeight + Theme.space.sm * 2
                 radius: Theme.radius.control
-                color: Theme.colors.withAlpha(Theme.colors.red, 0.14)
+                color: Qt.tint(Theme.colors.bg0, Theme.colors.withAlpha(Theme.colors.red, 0.14))
                 border.width: 1
                 border.color: Theme.colors.withAlpha(Theme.colors.red, 0.45)
 
@@ -296,7 +378,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: screenView.statusLine
                 size: Theme.font.smaller
-                color: screenView.face === "matched" ? Theme.colors.green : Theme.colors.grey2
+                color: screenView.face === "matched" ? Theme.colors.green : Theme.colors.fg
             }
         }
 
@@ -316,14 +398,14 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     name: screenView.networkIcon
                     size: 18
-                    color: Theme.colors.grey2
+                    color: Theme.colors.fg
                 }
 
                 Line {
                     anchors.verticalCenter: parent.verticalCenter
                     text: screenView.network
                     mono: true
-                    color: Theme.colors.grey2
+                    color: Theme.colors.fg
                 }
             }
 
@@ -335,14 +417,14 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     name: screenView.charging ? "battery_charging_full" : ["battery_0_bar", "battery_1_bar", "battery_2_bar", "battery_3_bar", "battery_4_bar", "battery_5_bar", "battery_6_bar", "battery_full"][Math.max(0, Math.min(7, Math.floor(screenView.percent * 8 / 100)))]
                     size: 18
-                    color: Theme.colors.grey2
+                    color: Theme.colors.fg
                 }
 
                 Line {
                     anchors.verticalCenter: parent.verticalCenter
                     text: screenView.percent + "%"
                     mono: true
-                    color: Theme.colors.grey2
+                    color: Theme.colors.fg
                 }
             }
         }
