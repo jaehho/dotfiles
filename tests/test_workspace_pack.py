@@ -1,4 +1,4 @@
-"""Super+Shift+[ / ] plans in workspace_insert.lua, run in plain Lua.
+"""Gap closing and Super+Shift+[ / ] plans in workspace_pack.lua, run in plain Lua.
 
 A plan is a list of change_id steps. Hyprland refuses a step whose
 target number is in use, and nothing reports it, so each plan here is
@@ -17,13 +17,15 @@ LUA = shutil.which("lua")
 
 RUN = """
 package.path = arg[1] .. "/?.lua;" .. package.path
-local M = require("workspace_insert")
+local M = require("workspace_pack")
 local kind, here, dir = arg[2], tonumber(arg[3]), tonumber(arg[4])
 local mine, busy = {}, {}
 for n in arg[5]:gmatch("%d+") do mine[#mine + 1] = tonumber(n) end
 for n in arg[6]:gmatch("%d+") do busy[tonumber(n)] = true end
 local steps, target
-if kind == "insert" then
+if kind == "pack" then
+    steps = M.plan_pack(busy)
+elseif kind == "insert" then
     steps, target = M.plan_insert(here, mine, busy, dir)
 else
     steps = M.plan_swap(here, mine, busy, dir)
@@ -107,6 +109,10 @@ class InsertTest(unittest.TestCase):
     def test_before_shifts_down_rather_than_past_ten(self):
         self.check(10, -1, {"laptop": [9, 10]}, 9, [(9, 8)])
 
+    def test_no_limit_once_something_is_past_ten(self):
+        self.check(12, -1, {"laptop": [12]}, 11, [])
+        self.check(11, 1, {"laptop": [11]}, 12, [])
+
     def test_all_ten_in_use(self):
         every = list(range(1, 11))
         for here in every:
@@ -128,6 +134,20 @@ class SwapTest(unittest.TestCase):
 
     def test_nothing_at_the_edge(self):
         self.assertEqual(plan("swap", 5, 1, [1, 2, 5], [1, 2, 5])[0], [])
+
+
+@unittest.skipUnless(LUA, "lua not installed")
+class PackTest(unittest.TestCase):
+    def test_closes_gaps_keeping_each_display(self):
+        displays = {"laptop": [2, 5, 11], "hdmi": [4, 9]}
+        busy = [2, 4, 5, 9, 11]
+        steps, _ = plan("pack", 0, 0, [], busy)
+        where = replay(steps, displays)
+        self.assertEqual(where, {1: "laptop", 2: "hdmi", 3: "laptop",
+                                 4: "hdmi", 5: "laptop"})
+
+    def test_nothing_to_close(self):
+        self.assertEqual(plan("pack", 0, 0, [], [1, 2, 3])[0], [])
 
 
 def _follow(steps):

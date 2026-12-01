@@ -39,15 +39,15 @@ if not ok then
     monitors = { apply = function() end }
 end
 
--- workspace_insert.lua backs Super+Shift+[ / ]. Same require cache/shape
+-- workspace_pack.lua closes gaps in the numbers and backs Super+Shift+[ / ]. Same require cache/shape
 -- guards as screens.lua above.
-package.loaded["workspace_insert"] = nil
-local ok_ws, workspaces = pcall(require, "workspace_insert")
+package.loaded["workspace_pack"] = nil
+local ok_ws, workspaces = pcall(require, "workspace_pack")
 if ok_ws and (type(workspaces) ~= "table" or workspaces.move_window_beside == nil) then
-    ok_ws, workspaces = false, "workspace_insert.lua did not return its module table"
+    ok_ws, workspaces = false, "workspace_pack.lua did not return its module table"
 end
 if not ok_ws then
-    hl.notification.create({ text = "workspace_insert.lua failed: " .. tostring(workspaces), timeout = 10000, icon = "error" })
+    hl.notification.create({ text = "workspace_pack.lua failed: " .. tostring(workspaces), timeout = 10000, icon = "error" })
 end
 -- Colors only from the Everforest Dark Medium module (themes/foliage.lua).
 -- Active border is fixed green, the Everforest accent.
@@ -463,7 +463,8 @@ hl.bind(mainMod .. " + ALT + j", hl.dsp.window.swap({ direction = "down" })) -- 
 -- Super+1–0 go to workspaces 1–10 and Super+Shift+1–0 send the window
 -- there, as upstream's example config binds them. Nothing ties a number to
 -- a display: a missing workspace opens on the display you are on, and
--- Super+N jumps to the display that holds N.
+-- Super+N jumps to the display that holds N. When a workspace goes, the
+-- ones above it move down (workspace_pack.lua).
 local function focus_workspace(n)
     hl.dispatch(hl.dsp.focus({ workspace = n }))
 end
@@ -477,10 +478,11 @@ end
 -- after this one, numbers shifting up to make room (from 1, [ puts it at 1
 -- and everything moves up), or down where up would pass 10. A window alone on its workspace trades
 -- places with the neighbour on this display instead. Focus follows.
--- workspace_insert.lua plans and renumbers.
+-- workspace_pack.lua plans and renumbers.
 local function move_window_beside(dir)
     if ok_ws then workspaces.move_window_beside(dir) end
 end
+if ok_ws then workspaces.watch() end
 hl.bind(mainMod .. " + SHIFT + bracketleft",  function() move_window_beside(-1) end) -- window to a new workspace before this one
 hl.bind(mainMod .. " + SHIFT + bracketright", function() move_window_beside(1) end)  -- window to a new workspace after this one
 
@@ -793,7 +795,7 @@ hl.on("window.open", function(w)
     local here = w.workspace
     if here == nil or (here.windows or 0) <= 1 then return end
     local target = first_unused_workspace()
-    wallhelper_came_from = here.id
+    wallhelper_came_from = here -- the object, whose id follows a renumber
     hl.dispatch(hl.dsp.window.move({ workspace = target, window = w }))
 end)
 
@@ -801,7 +803,7 @@ end)
 -- it from elsewhere must not pull focus away.
 hl.on("window.close", function(w)
     if w.class ~= "dev.jaeho.Wallhelper" then return end
-    local back = wallhelper_came_from
+    local back = wallhelper_came_from and wallhelper_came_from.id
     wallhelper_came_from = nil
     local active, there = hl.get_active_workspace(), w.workspace
     if back and hl.get_workspace(back) and active and there
