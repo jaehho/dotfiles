@@ -22,7 +22,7 @@ Fly visual system and locomotion.
 - A diagram (a schematic of cells, partners, or a method's steps) is a manim still drawn with `lab.connectome.draw`.
 - A notebook opens with `# Title` and a paragraph, which its home page card shows. A question notebook that has a `### Question` (under `## Introduction`, which the marimo-research skill offers rather than requires) shows the paragraph under it instead.
 - `pyproject.toml` ignores `E501` in `notebooks/` (markdown cells are one line per paragraph), so keep code lines under 79 by hand or with `ruff format`. `W505` runs only under `src/`.
-- Notebooks link to each other as `uv run python tools/link_notebooks.py --fix` writes them, and `tests/test_notebook_links.py` checks every link, including that a notebook links to the one it belongs to. A data notebook and a primer (`primer_<subject>.py`) belong to no notebook and name none of their readers.
+- Notebooks link to each other as `uv run python tools/link_notebooks.py --fix` writes them, each `?file=` path relative to `notebooks/`, since the `<leader>tp` editor serves that folder and the site reads links from it too (#117), and `tests/test_notebook_links.py` checks every link, including that a notebook links to the one it belongs to. A data notebook and a primer (`primer_<subject>.py`) belong to no notebook and name none of their readers.
 
 ## Package (`src/lab/connectome`)
 
