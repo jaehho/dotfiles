@@ -1,8 +1,10 @@
 // The lock screen's two PAM checks (shell.qml says why there are two):
 // the PIN, typed into `buffer` and checked on Enter, and face unlock
-// beside it. `secure` (the compositor holds the lock) starts the first
-// look; `released` says the screen can unlock, once its content has
-// faded.
+// beside it. Face unlock looks only when `lookAgain` is called (shell.qml
+// says when), never because the lock took hold: a lock is usually not
+// meant to be undone at once. `secure` (the compositor holds the lock) only
+// lets it look. `released` says the screen can unlock, once its content
+// has faded.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
@@ -71,8 +73,6 @@ Scope {
             pinCheck.abort();
         release.start();
     }
-
-    onSecureChanged: auth.lookAgain()
 
     PamContext {
         id: pinCheck

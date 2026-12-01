@@ -10,8 +10,9 @@
 //   (login's: pam_unix with faillock). The keys reach the field from the
 //   first moment, and Enter checks them whatever the camera is doing.
 // - face unlock is Howdy alone (pam/face, served from this config), run
-//   beside it when the lock takes hold and again on each wake
-//   (`qs -c lock ipc call lock wake`, from hypr-lock --wake). It shows
+//   beside it on each wake only (`qs -c lock ipc call lock wake`, from
+//   hypr-lock --wake), not when the lock takes hold: a lock is usually not
+//   meant to be undone at once. It shows
 //   only as the lens dot and an icon in the field; a match unlocks, a
 //   miss stops quietly.
 //
