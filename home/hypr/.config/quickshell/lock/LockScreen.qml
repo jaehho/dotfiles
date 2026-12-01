@@ -38,6 +38,8 @@ Item {
     signal typedText(string text)
     signal erased(bool all)
     signal submitted
+    // A key was pressed or the pointer moved.
+    signal touched
 
     // The clock's and the caption's distance from the screen's edges.
     readonly property int edge: 56
@@ -72,6 +74,7 @@ Item {
         forceActiveFocus()
 
     Keys.onPressed: event => {
+        screenView.touched();
         const key = event.key;
         const ctrl = event.modifiers & Qt.ControlModifier;
         if (key === Qt.Key_Return || key === Qt.Key_Enter)
@@ -85,6 +88,23 @@ Item {
         else
             return;
         event.accepted = true;
+    }
+
+    // The pointer moving. The first position seen is only where it already
+    // was, so a lock raised under a still pointer does not count.
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+
+        property point seen: Qt.point(-1, -1)
+
+        onPositionChanged: mouse => {
+            if (seen.x < 0)
+                seen = Qt.point(mouse.x, mouse.y);
+            else if (mouse.x !== seen.x || mouse.y !== seen.y)
+                screenView.touched();
+        }
     }
 
     // The day's photo, sharp until a PIN is being entered; bg_dim under it

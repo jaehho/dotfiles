@@ -1,10 +1,11 @@
 // The lock screen's two PAM checks (shell.qml says why there are two):
 // the PIN, typed into `buffer` and checked on Enter, and face unlock
-// beside it. Face unlock looks only when `lookAgain` is called (shell.qml
-// says when), never because the lock took hold: a lock is usually not
-// meant to be undone at once. `secure` (the compositor holds the lock) only
-// lets it look. `released` says the screen can unlock, once its content
-// has faded.
+// beside it. Face unlock never looks because the lock took hold: a lock is
+// usually not meant to be undone at once. It looks on `lookAgain` (a wake,
+// from shell.qml) or on the first `touched` (a key or the pointer) if
+// nothing has looked yet, as after a manual lock. `secure` (the compositor
+// holds the lock) only lets it look. `released` says the screen can unlock,
+// once its content has faded.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
@@ -21,6 +22,8 @@ Scope {
     property string note: ""
     // looking | matched | off
     property string face: "off"
+    // No look since the lock took hold: the first touch owes one.
+    property bool unlooked: true
 
     // The PIN's PAM service, and face unlock's, with their directories
     // ("" is /etc/pam.d).
@@ -58,8 +61,16 @@ Scope {
 
     // Face unlock looks again, unless it is looking or has matched.
     function lookAgain() {
-        if (auth.secure && !faceCheck.active && auth.face !== "matched" && auth.phase !== "unlocking")
+        if (auth.secure && !faceCheck.active && auth.face !== "matched" && auth.phase !== "unlocking") {
+            auth.unlooked = false;
             faceCheck.start();
+        }
+    }
+
+    // A key or the pointer moved.
+    function touched() {
+        if (auth.unlooked)
+            auth.lookAgain();
     }
 
     function unlock() {
