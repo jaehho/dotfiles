@@ -146,6 +146,34 @@ class PackTest(unittest.TestCase):
         self.assertEqual(where, {1: "laptop", 2: "hdmi", 3: "laptop",
                                  4: "hdmi", 5: "laptop"})
 
+    def test_switching_closes_gaps_but_holds_an_empty_one_on_screen(self):
+        # Hyprland stubbed: windows per workspace, 7 shown on the second
+        # display. The switch event arms the timer, which is run at once.
+        script = '''
+        package.path = arg[1] .. "/?.lua;" .. package.path
+        local windows = { [1] = 1, [3] = 1, [7] = tonumber(arg[2]), [9] = 1 }
+        local on, moves = {}, {}
+        local function ws(id) return { id = id, windows = windows[id], monitor = "a" } end
+        hl = {
+            on = function(name, fn) on[name] = fn end,
+            timer = function(fn) fn() return { is_enabled = function() return false end } end,
+            get_workspaces = function() return { ws(1), ws(3), ws(7), ws(9) } end,
+            get_monitors = function() return { { active_workspace = ws(7) } } end,
+            dispatch = function(m) if m then moves[#moves + 1] = m end end,
+            dsp = { workspace = {
+                change_id = function(a) return a.workspace .. ">" .. a.id end,
+                rename = function() end } },
+        }
+        require("workspace_pack").watch()
+        on["workspace.active"]()
+        print(table.concat(moves, " "))
+        '''
+        for windows_on_7, want in ((0, "3>2 9>8"), (1, "3>2 7>3 9>4")):
+            out = subprocess.run(
+                [LUA, "-", str(HYPR), str(windows_on_7)], input=script,
+                capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(out, want)
+
     def test_nothing_to_close(self):
         self.assertEqual(plan("pack", 0, 0, [], [1, 2, 3])[0], [])
 

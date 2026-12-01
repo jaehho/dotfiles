@@ -1,5 +1,5 @@
--- Workspace numbering. When a workspace goes, the ones above it move down
--- to close the gap (tmux renumber-windows). Super+Shift+[ / ] gives the
+-- Workspace numbering. When you switch workspace or one goes, workspaces
+-- above a gap move down to close it (tmux renumber-windows). Super+Shift+[ / ] gives the
 -- focused window a workspace of its own right before (dir = -1) or after
 -- (dir = 1) the one it is on, and focus follows it. A window alone on its
 -- workspace (pinned ones ride along with whatever is on screen, so they
@@ -87,14 +87,20 @@ function M.plan_swap(here, mine, busy, dir)
 end
 
 -- change_id steps that number everything in use 1, 2, 3, ... in the same
--- order. Lowest first, so each target is free by the time it is asked for.
-function M.plan_pack(busy)
+-- order, except that a number in held stays and the ones above it follow
+-- on from it. Lowest first, so each target is free when it is asked for.
+function M.plan_pack(busy, held)
     local ids = {}
     for id in pairs(busy) do ids[#ids + 1] = id end
     table.sort(ids)
-    local steps = {}
-    for to, from in ipairs(ids) do
-        if from ~= to then steps[#steps + 1] = { from = from, to = to } end
+    local steps, to = {}, 1
+    for _, from in ipairs(ids) do
+        if held and held[from] then
+            to = from + 1
+        else
+            if from ~= to then steps[#steps + 1] = { from = from, to = to } end
+            to = to + 1
+        end
     end
     return steps
 end
@@ -131,23 +137,33 @@ local function numbers_in_use(display)
     return busy, mine
 end
 
+-- An empty workspace on screen keeps its number: it was just opened there,
+-- and nothing has been put on it or it has not been left yet.
 local function pack()
-    renumber(M.plan_pack((numbers_in_use())))
+    local held = {}
+    for _, mon in ipairs(hl.get_monitors() or {}) do
+        local ws = mon.active_workspace
+        if ws and ws.id and ws.windows == 0 then held[ws.id] = true end
+    end
+    local busy = numbers_in_use()
+    renumber(M.plan_pack(busy, held))
 end
 
--- Packs only when a workspace goes, never on reload, so a number picked on
--- purpose (Super+9 past a gap) holds until then. The delay lets a burst of
--- removals settle. A spent oneshot cannot be re-armed, hence the new timer.
+-- Never packs on reload. The delay lets a burst of events settle. A spent
+-- oneshot cannot be re-armed, hence the new timer.
 local pending
 
+local function schedule()
+    if pending and pending:is_enabled() then
+        pending:set_enabled(true)
+    else
+        pending = hl.timer(pack, { timeout = DEBOUNCE_MS, type = "oneshot" })
+    end
+end
+
 function M.watch()
-    hl.on("workspace.removed", function()
-        if pending and pending:is_enabled() then
-            pending:set_enabled(true)
-        else
-            pending = hl.timer(pack, { timeout = DEBOUNCE_MS, type = "oneshot" })
-        end
-    end)
+    hl.on("workspace.active", schedule)
+    hl.on("workspace.removed", schedule)
 end
 
 function M.move_window_beside(dir)

@@ -463,8 +463,8 @@ hl.bind(mainMod .. " + ALT + j", hl.dsp.window.swap({ direction = "down" })) -- 
 -- Super+1–0 go to workspaces 1–10 and Super+Shift+1–0 send the window
 -- there, as upstream's example config binds them. Nothing ties a number to
 -- a display: a missing workspace opens on the display you are on, and
--- Super+N jumps to the display that holds N. When a workspace goes, the
--- ones above it move down (workspace_pack.lua).
+-- Super+N jumps to the display that holds N. Leaving a workspace closes
+-- gaps in the numbers (workspace_pack.lua).
 local function focus_workspace(n)
     hl.dispatch(hl.dsp.focus({ workspace = n }))
 end

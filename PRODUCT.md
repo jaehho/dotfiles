@@ -20,7 +20,7 @@ A personal, single-machine configuration. The owner's apps under `~/projects/` o
 
 ## Operating Context
 
-The laptop panel, sometimes with external monitors that Hyprland places by its defaults or by rules saved from nwg-displays. Workspaces follow Hyprland's defaults (Super+1–0 reach 1–10), plus gaps in the numbers closing when a workspace goes. Hyprland's Lua config starts the session's helpers and overlays. System changes (packages, `/etc`) go through reviewed scripts the owner runs. Tasks, gotchas and decisions live in GitHub issues. Agents test GUIs without taking the owner's focus or keyboard (the `gui-testing` skill).
+The laptop panel, sometimes with external monitors that Hyprland places by its defaults or by rules saved from nwg-displays. Workspaces follow Hyprland's defaults (Super+1–0 reach 1–10), plus gaps in the numbers closing as workspaces are left or go. Hyprland's Lua config starts the session's helpers and overlays. System changes (packages, `/etc`) go through reviewed scripts the owner runs. Tasks, gotchas and decisions live in GitHub issues. Agents test GUIs without taking the owner's focus or keyboard (the `gui-testing` skill).
 
 ## Capabilities and Constraints
 
