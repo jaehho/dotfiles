@@ -153,12 +153,23 @@ class PackTest(unittest.TestCase):
         package.path = arg[1] .. "/?.lua;" .. package.path
         local windows = { [1] = 1, [3] = 1, [7] = tonumber(arg[2]), [9] = 1 }
         local on, moves = {}, {}
-        local function ws(id) return { id = id, windows = windows[id], monitor = "a" } end
+        local function ws(id)
+            local pinned = (id == 7 and arg[3] == "pinned") and 1 or 0
+            return { id = id, windows = windows[id] + pinned, monitor = "a" }
+        end
         hl = {
             on = function(name, fn) on[name] = fn end,
             timer = function(fn) fn() return { is_enabled = function() return false end } end,
             get_workspaces = function() return { ws(1), ws(3), ws(7), ws(9) } end,
             get_monitors = function() return { { active_workspace = ws(7) } } end,
+            get_workspace_windows = function(id)
+                local out = {}
+                for i = 1, windows[id] do out[i] = { address = id .. "-" .. i } end
+                if id == 7 and arg[3] == "pinned" then
+                    out[#out + 1] = { address = "pip", pinned = true }
+                end
+                return out
+            end,
             dispatch = function(m) if m then moves[#moves + 1] = m end end,
             dsp = { workspace = {
                 change_id = function(a) return a.workspace .. ">" .. a.id end,
@@ -168,9 +179,11 @@ class PackTest(unittest.TestCase):
         on["workspace.active"]()
         print(table.concat(moves, " "))
         '''
-        for windows_on_7, want in ((0, "3>2 9>8"), (1, "3>2 7>3 9>4")):
+        for windows_on_7, pin, want in ((0, "", "3>2 9>8"),
+                                        (0, "pinned", "3>2 9>8"),
+                                        (1, "", "3>2 7>3 9>4")):
             out = subprocess.run(
-                [LUA, "-", str(HYPR), str(windows_on_7)], input=script,
+                [LUA, "-", str(HYPR), str(windows_on_7), pin], input=script,
                 capture_output=True, text=True, check=True).stdout.strip()
             self.assertEqual(out, want)
 

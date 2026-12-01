@@ -137,13 +137,23 @@ local function numbers_in_use(display)
     return busy, mine
 end
 
+-- Whether the workspace holds no window of its own, apart from the one at
+-- address except. Pinned windows ride along with whatever is on screen, so
+-- they don't count.
+local function vacant(id, except)
+    for _, w in ipairs(hl.get_workspace_windows(id) or {}) do
+        if w.address ~= except and not w.pinned then return false end
+    end
+    return true
+end
+
 -- An empty workspace on screen keeps its number: it was just opened there,
 -- and nothing has been put on it or it has not been left yet.
 local function pack()
     local held = {}
     for _, mon in ipairs(hl.get_monitors() or {}) do
         local ws = mon.active_workspace
-        if ws and ws.id and ws.windows == 0 then held[ws.id] = true end
+        if ws and ws.id and vacant(ws.id) then held[ws.id] = true end
     end
     local busy = numbers_in_use()
     renumber(M.plan_pack(busy, held))
@@ -176,14 +186,7 @@ function M.move_window_beside(dir)
 
     local busy, mine = numbers_in_use(display)
 
-    local lone = true
-    for _, w in ipairs(hl.get_workspace_windows(here) or {}) do
-        if w.address ~= win.address and not w.pinned then
-            lone = false
-            break
-        end
-    end
-    if lone then
+    if vacant(here, win.address) then
         renumber(M.plan_swap(here, mine, busy, dir))
         return
     end
