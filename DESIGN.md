@@ -464,10 +464,10 @@ The signature surface (`home/hypr/.config/quickshell/polkit/`), an approval shee
 
 The shell's own lock (`home/hypr/.config/quickshell/lock/`, #89), version A ("Lens") of the designs; `hypr-lock` starts it for hypridle and falls back to hyprlock if it hasn't locked within 3 s.
 
-- **Composition:** the session blurred and dimmed behind it (`bg_dim` if the capture never comes); the time in Mono 120px `fg` 23% down, the date under it in 20px `grey2`; the PIN field 52% down; the network and battery in Mono 13px `grey2` with their 18px symbols in the top right corner.
-- **PIN field:** the Inputs field at 320×48, its edge `blue`, `green` on a face match, `red` after a wrong PIN; the typed PIN as 8px `fg` dots (drawn, so no input method stands in the way), "PIN" in `grey2` while empty. Enter checks it, Backspace takes one back, Esc or Ctrl+U clears.
+- **Composition:** the session blurred and dimmed behind it (`bg_dim` if the capture never comes); the time in Mono 120px `fg` 23% down, the date under it in 20px `grey2`; the PIN field 52% down, once a PIN is being entered; the network and battery in Mono 13px `grey2` with their 18px symbols in the top right corner.
+- **PIN field:** the Inputs field at 320×48, its edge `blue`, `green` on a face match, `red` after a wrong PIN; the typed PIN as 8px `fg` dots (drawn, so no input method stands in the way), "PIN" in `grey2` while empty. The field is invisible until the first key, fades in over 150ms, stays through the check and a wrong PIN, and fades out when erased to empty. Enter checks it, Backspace takes one back, Esc or Ctrl+U clears.
 - **Face unlock:** never in the PIN's way. Howdy runs beside the PIN check when the lock takes hold and on each wake; while it looks, the lens dot breathes at the laptop panel's top edge under the IR camera (as on the polkit sheet) and a `face` symbol breathes at the field's end; a match turns both `green` (`check_circle`), says "Recognized. Unlocking." and unlocks; a miss stops quietly.
-- **Lines under the field:** Label `grey2` for what face unlock is doing and "Checking…"; `yellow` "Caps Lock is on" with its symbol; a wrong PIN (or faillock's lockout) is the red Status Band with its words in `fg`, and the field shakes as the polkit sheet does.
+- **Lines under the field:** Label `grey2` for what face unlock is doing and "Checking…"; `yellow` "Caps Lock is on" with its symbol while the field shows; a wrong PIN (or faillock's lockout) is the red Status Band with its words in `fg`, and the field shakes as the polkit sheet does.
 - **Unlock:** the content fades over 150ms (exit), then the lock lets go.
 
 **Drift.** The hangul hint's Latin letters and shifted jamo measure 3.97:1 on their keys.

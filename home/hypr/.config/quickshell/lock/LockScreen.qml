@@ -1,6 +1,6 @@
 // One screen of the lock (version A, "Lens", of the lock screen designs,
 // #89): the blurred session behind a big clock and the date, the PIN field
-// under them, and the lens dot at the laptop panel's top edge, right under
+// under them once a PIN is being entered, and the lens dot at the laptop panel's top edge, right under
 // the IR camera, while face unlock looks. A view only: shell.qml owns the
 // PIN, the two PAM checks and when to unlock, and hears the keys from
 // here.
@@ -41,6 +41,8 @@ Item {
     readonly property var battery: UPower.displayDevice
     readonly property int percent: Math.round((battery?.percentage ?? 0) * 100)
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging
+    // A check or a wrong PIN has already emptied the typed PIN.
+    readonly property bool prompting: typed > 0 || phase === "checking" || phase === "wrong"
     readonly property string statusLine: {
         if (phase === "checking")
             return "Checking…";
@@ -48,8 +50,8 @@ Item {
             return "Recognized. Unlocking.";
         if (phase === "unlocking")
             return "Unlocking.";
-        if (face === "looking")
-            return typed > 0 ? "Face unlock is looking too; the PIN goes through either way." : "Type your PIN, or just look at the camera.";
+        if (face === "looking" && prompting)
+            return "Face unlock is looking too; the PIN goes through either way.";
         return "";
     }
 
@@ -167,8 +169,10 @@ Item {
             spacing: 14
 
             // The PIN field: DESIGN.md's field, 48px tall, its dots drawn.
+            // It fades rather than hides, so the lines under it stay put.
             Rectangle {
                 id: field
+                opacity: screenView.prompting ? 1 : 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 320
                 height: 48
@@ -179,6 +183,12 @@ Item {
 
                 Behavior on border.color {
                     CAnim {}
+                }
+
+                Behavior on opacity {
+                    Anim {
+                        speed: "fast"
+                    }
                 }
 
                 transform: Translate {
@@ -262,7 +272,7 @@ Item {
             }
 
             Row {
-                visible: screenView.capsLock
+                visible: screenView.capsLock && screenView.prompting
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Theme.space.sm
 
