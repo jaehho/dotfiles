@@ -63,6 +63,7 @@ For a question notebook (its question and answer, results sections, methods and 
 - Explanatory text is a markdown cell in complete sentences, not a comment at the top of a code cell, written for a reader who does not read the code: it names nothing in the code and says what a step does to the data, not how the code does it. A code comment follows the global rule on comments, and the options considered for a choice go in the markdown where the reader meets the choice.
 - Say each thing once, where it is used. Prose does not repeat what a figure or table already shows (what is drawn, its legend and axis labels, the values in it); it says what to look at, and gives an intuitive reading only where the figure alone would not.
 - A notebook says what is now thought, in present tense; what was expected or found along the way stays in the exploration and git history, and code and debugging history in GitHub issues. Where there is a real choice, state the options and why this one; a comment that reads like a postmortem is cut or moved to an issue.
+- A notebook's readers have only the published notebooks, not the project: it never mentions an exploration, a note, an issue, or a file they cannot open, and gives its own reason for anything it takes from one.
 
 ## Figures
 
