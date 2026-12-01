@@ -47,6 +47,7 @@ How to write the function itself (parameters, names, returns, levels of abstract
 - Imports go in `with app.setup:`, and cell-local temporaries, loop variables included, are `_`-prefixed; `marimo check --strict` (Before calling it done) catches a name defined in two cells and a setup cell that reads another cell.
 - marimo regenerates the file on save, so comments between cells and trailing comments in `with app.setup:` and `@app.function` bodies are lost. Put a comment on its own line inside a cell or function.
 - Show a table as `mo.ui.table(df, label="...")` with `selection=None`, never as a bare DataFrame at the end of a cell, so it carries a title wherever it is seen. Show it whole, not `.head()` (marimo pages it), except the first rows of a lazy scan of a large file (Data). The label is Markdown and names what the rows are, as a figure title does.
+- Every cell hides its code (`hide_code=True`): the page shows text and outputs, and a reader who wants a cell's code opens it there; the code itself lives in the file and the package.
 - A cell with a display equation has braces, so keep it a raw `mo.md(r"...")` and put interpolated sentences in their own `mo.md(rf"...")` cell.
 
 ## Question notebooks
