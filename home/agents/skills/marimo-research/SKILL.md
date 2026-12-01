@@ -82,7 +82,7 @@ Display math is a definition or a claim, never decoration. Define every symbol, 
 
 ## Citations
 
-Every fact the notebook states, background sentences and table cells included, is cited or computed in the notebook; a fact that is neither is cut.
+Every fact the notebook states, table cells included, is cited or computed in the notebook; a fact that is neither is cut. What a notebook takes from a paper is one sentence, in the section that uses it; the rest of what the paper says belongs in the project's notes, not the notebook.
 
 Each choice in the analysis is cited to the paper or person it follows, or its motivation is stated where it is introduced; one with neither is dropped, not labelled as new. Look for an existing method in the field's papers before designing one, and call it by its standard name (Prose and names).
 
