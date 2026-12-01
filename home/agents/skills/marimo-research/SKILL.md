@@ -15,7 +15,7 @@ A new question starts as an exploration, not a notebook.
 
 1. Explore in plain scripts in a dated folder, `explorations/YYYY-MM-DD-<slug>/`, as Noble (2009) dates a project's computational experiments (doi:10.1371/journal.pcbi.1000424). It holds the scripts, a `README.md` report, and the figures the report shows, committed on the question's topic branch. A script may import the package; nothing imports a script, and no exploration code moves into the package.
 2. Run it to complete results. The report gives the answer first, then every choice with the alternatives tried and what each changes, then the dead ends, so the build revisits each choice instead of inheriting the first cut. A bug the build finds is fixed in the exploration, and its report says what changed. When the folder merges follows the project's branch rules; once merged it is not edited, and a later look at the question is a new folder.
-3. Build the notebook a section at a time: write one section, show its rendered output, and wait for the user before the next, unless they ask for more at once. Restructure an existing notebook the same way. The parts that frame the question (question, background, expectations) are offered in the reply before the first analysis section, and a section's reading of its result is offered in the reply, drafted from the rendered output, and goes into that section only when the user takes it. Without them, a notebook opens with its title and a line on what it shows.
+3. Build the notebook a section at a time: write one section, show its rendered output, and wait for the user before the next, unless they ask for more at once. Restructure an existing notebook the same way. The answer under the question, and each section's reading of its result, are offered in the reply, drafted from the rendered output, and go into the notebook only when the user takes them.
 
 ## Layout
 
@@ -51,7 +51,7 @@ How to write the function itself (parameters, names, returns, levels of abstract
 
 ## Question notebooks
 
-For a question notebook (its question, background, expectations, and analysis sections), read `references/question-notebook.md` before you write or restructure it.
+For a question notebook (its question and answer, results sections, methods and data), read `references/question-notebook.md` before you write or restructure it.
 
 ## Prose and names
 
