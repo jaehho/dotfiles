@@ -9,6 +9,7 @@ Terms: a harness is the program that runs the model: Claude Code, Codex, or Anti
 These are working rules we derived from the sources below.
 
 - Prefer a few fundamental rules to many specific ones, so each file reads plainly to a person. When an agent errs, find the general rule the mistake breaks and state or sharpen that one instead of adding a rule for the case, and do not add rules that guess at what might go wrong or be needed. The same holds for skills. Steps for one kind of task go in a skill.
+- A complaint about one case is not a ban: write the rule as what to do, not as "never" plus the thing complained about, and leave out an option the user does not want used, since naming it in a rule draws agents toward it.
 - Give a rule an example only where its terms are unclear without one, and pick one every reader shares. A list of cases narrows a rule: agents read it as the rule's whole scope and miss the cases it leaves out.
 - One owner per rule. State it in one file. Other files point to it.
 - A test, linter or hook owns any rule it can check. Prose states only what no check can see. Hooks run only in Claude Code here, so a guard a hook backs (on uncommitted work, on the user's focus) keeps its line in an `AGENTS.md` for the other harnesses; a hook that only reminds, such as outside-edits' `@claude` handling, reaches Claude Code alone.
