@@ -15,13 +15,16 @@
 #   clip     — clipboard only, no disk persistence
 #
 # `screenshot open <path>` is the bar's hook for a click on the saved
-# notification (Notifs.qml `hook`), with the path its body carries. No
+# notification (Notifs.qml `hook`), with the path its body carries. It
+# annotates the image in satty, which saves to <name>-annotated.png. No
 # notify-send --wait helper: the daemon invokes this on click, in the
 # popup or later in the center, for as long as the notification exists.
 set -euo pipefail
 
 if [ "${1:-}" = open ]; then
-    exec xdg-open "${2:?usage: screenshot open <path>}"
+    src=${2:?usage: screenshot open <path>}
+    # wl-copy keeps serving the clipboard after satty closes.
+    exec satty --filename "$src" --output-filename "${src%.png}-annotated.png" --copy-command wl-copy
 fi
 
 dir=${SCREENSHOT_DIR:-$HOME/Media/screenshots}
