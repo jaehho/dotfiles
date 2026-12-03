@@ -34,6 +34,9 @@ Item {
     property string wallpaper: ""
     property string photoTitle: ""
     property string photoPlace: ""
+    // What happened while locked (Away.qml), "" for nothing to say.
+    property string awayLine: ""
+    property string awayWarning: ""
 
     signal typedText(string text)
     signal erased(bool all)
@@ -60,6 +63,34 @@ Item {
         if (face === "looking" && prompting)
             return "Face unlock is looking too; the PIN goes through either way.";
         return "";
+    }
+
+    // DESIGN.md's red Status Band, its words in fg (the Tint Rule).
+    component Band: Rectangle {
+        property alias text: words.text
+
+        implicitWidth: words.implicitWidth + Theme.space.sm * 3 + Theme.icon.small
+        implicitHeight: words.implicitHeight + Theme.space.sm * 2
+        radius: Theme.radius.control
+        color: Qt.tint(Theme.colors.bg0, Theme.colors.withAlpha(Theme.colors.red, 0.14))
+        border.width: 1
+        border.color: Theme.colors.withAlpha(Theme.colors.red, 0.45)
+
+        Icon {
+            x: Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            name: "error"
+            size: Theme.icon.small
+            fill: 1
+            color: Theme.colors.red
+        }
+
+        Line {
+            id: words
+            x: Theme.space.sm * 2 + Theme.icon.small
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.colors.fg
+        }
     }
 
     function shake() {
@@ -234,6 +265,18 @@ Item {
                 size: 20
                 color: Theme.colors.fg
             }
+
+            Line {
+                visible: text !== ""
+                text: screenView.awayLine
+                size: Theme.font.title
+                color: Theme.colors.fg
+            }
+
+            Band {
+                visible: screenView.awayWarning !== ""
+                text: screenView.awayWarning
+            }
         }
 
         // What the photo shows.
@@ -343,34 +386,12 @@ Item {
                 }
             }
 
-            // A wrong PIN, or what PAM said (faillock's lockout): the red
-            // band, its words in fg (the Tint Rule).
-            Rectangle {
+            // A wrong PIN, or what PAM said (faillock's lockout).
+            Band {
                 visible: screenView.phase === "wrong"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.max(field.width, words.implicitWidth + Theme.space.sm * 3 + Theme.icon.small)
-                height: words.implicitHeight + Theme.space.sm * 2
-                radius: Theme.radius.control
-                color: Qt.tint(Theme.colors.bg0, Theme.colors.withAlpha(Theme.colors.red, 0.14))
-                border.width: 1
-                border.color: Theme.colors.withAlpha(Theme.colors.red, 0.45)
-
-                Icon {
-                    x: Theme.space.sm
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "error"
-                    size: Theme.icon.small
-                    fill: 1
-                    color: Theme.colors.red
-                }
-
-                Line {
-                    id: words
-                    x: Theme.space.sm * 2 + Theme.icon.small
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: screenView.note !== "" ? screenView.note : "Wrong PIN. Try again."
-                    color: Theme.colors.fg
-                }
+                width: Math.max(field.width, implicitWidth)
+                text: screenView.note !== "" ? screenView.note : "Wrong PIN. Try again."
             }
 
             Row {

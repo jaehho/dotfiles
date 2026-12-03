@@ -21,6 +21,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 ShellRoot {
@@ -37,11 +38,22 @@ ShellRoot {
         id: paper
     }
 
+    Away {
+        id: away
+
+        locked: lock.secure
+        now: root.now
+        percent: UPower.displayDevice?.ready && UPower.displayDevice.isPresent ? Math.round(UPower.displayDevice.percentage * 100) : -1
+        wrongTries: auth.wrongTries
+        lastWrong: auth.lastWrong
+    }
+
     Auth {
         id: auth
 
         secure: lock.secure
         onReleased: {
+            away.report();
             remover.running = true;
             lock.locked = false;
         }
@@ -76,6 +88,8 @@ ShellRoot {
                 wallpaper: paper.file
                 photoTitle: paper.title
                 photoPlace: paper.place
+                awayLine: away.line
+                awayWarning: away.warning
                 onTypedText: text => auth.type(text)
                 onErased: all => auth.erase(all)
                 onSubmitted: auth.submit()

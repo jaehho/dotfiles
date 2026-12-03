@@ -20,6 +20,9 @@ Scope {
     property string phase: "idle"
     // What PAM said of a failed PIN (faillock's lockout), else "".
     property string note: ""
+    // PINs refused while this lock was up, and when the last one was.
+    property int wrongTries: 0
+    property date lastWrong
     // looking | matched | off
     property string face: "off"
     // No look since the lock took hold: the first touch owes one.
@@ -110,6 +113,8 @@ Scope {
             }
             auth.buffer = "";
             auth.phase = "wrong";
+            auth.wrongTries++;
+            auth.lastWrong = new Date();
             if (result === PamResult.MaxTries && auth.note === "")
                 auth.note = "Too many tries. Wait, then try again.";
             auth.wrongPin();

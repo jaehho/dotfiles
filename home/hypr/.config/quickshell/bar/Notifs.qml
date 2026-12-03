@@ -9,7 +9,8 @@ pragma ComponentBehavior: Bound
 // Over IPC (`qs -c bar ipc call notifs <function>`): `toggle` opens or
 // closes the center on the focused monitor (Super+period), `dnd` says
 // "true" or "false", `setDnd`/`toggleDnd` change it, `count` says how
-// many are kept, `clear` dismisses all.
+// many are kept, `countSince` how many of those arrived since a time in ms
+// since the epoch (the lock screen asks), `clear` dismisses all.
 //
 // What swaync's config did lives here: the rules (`ignored`,
 // `forcedCritical`), the hooks it ran on an action (`hook`), its
@@ -192,6 +193,10 @@ Singleton {
 
         function count(): int {
             return notifs.count;
+        }
+
+        function countSince(time: real): int {
+            return notifs.list.filter(e => !e.isTransient && e.time.getTime() >= time).length;
         }
 
         function dnd(): string {
