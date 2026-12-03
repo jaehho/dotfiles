@@ -57,6 +57,28 @@ local function marimo_servers_dir()
   return vim.fn.expand '~/.local/state/marimo/servers'
 end
 
+-- A coding agent's commands inherit a variable naming the agent, which
+-- the server keeps even after the agent's shell is gone: AI_AGENT (a
+-- cross-agent convention Claude Code sets), CLAUDECODE, and Codex's
+-- CODEX_THREAD_ID. An agent's test server is its own, so <leader>tp
+-- leaves it alone and starts or reuses one of mine.
+local AGENT_VARIABLES = { 'AI_AGENT', 'CLAUDECODE', 'CODEX_THREAD_ID' }
+
+local function started_by_agent(pid)
+  local file = io.open(('/proc/%d/environ'):format(pid), 'rb')
+  if not file then
+    return false
+  end
+  local environ = '\0' .. file:read '*a'
+  file:close()
+  for _, name in ipairs(AGENT_VARIABLES) do
+    if environ:find('\0' .. name .. '=', 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
 local function marimo_registry()
   local entries = {}
   for name, kind in vim.fs.dir(marimo_servers_dir()) do
@@ -65,7 +87,7 @@ local function marimo_registry()
       local lines = vim.fn.readfile(path)
       local ok, data = pcall(vim.json.decode, table.concat(lines, '\n'))
       if ok and type(data) == 'table' and type(data.port) == 'number' and type(data.pid) == 'number' then
-        if vim.uv.kill(data.pid, 0) == 0 then
+        if vim.uv.kill(data.pid, 0) == 0 and not started_by_agent(data.pid) then
           entries[#entries + 1] = data
         end
       end
