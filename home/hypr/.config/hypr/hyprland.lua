@@ -597,13 +597,6 @@ hl.bind(mainMod .. " + SHIFT + CTRL + F23", hl.dsp.exec_cmd("qs -c bar ipc call 
 --------------------------------
 
 hl.window_rule({
-    name  = "square-focused",
-    match = { focus = true },
-
-    rounding = 0,
-})
-
-hl.window_rule({
     -- Ignore maximize requests from all apps.
     name  = "suppress-maximize-events",
     match = { class = ".*" },
