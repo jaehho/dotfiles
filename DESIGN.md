@@ -235,7 +235,7 @@ One widget also uses hues to tell meters apart rather than to report state: the 
 - **Lifted Slate** (`bg3`): hover edges and raised keycap faces.
 - **Parchment** (`fg`): primary text and glyphs. 8.62:1 on `bg_dim`, 7.38:1 on `bg0`.
 - **Sage Gray** (`grey2`): secondary text, resting bar icons, the polkit action id, placeholders. 5.97:1 on `bg_dim`, 5.12:1 on `bg0`.
-- **Lichen Gray** (`grey1`): the inactive window border (at `aa` alpha) and a resting special workspace. 4.49:1 on `bg_dim`, so not for text.
+- **Lichen Gray** (`grey1`): a resting special workspace. 4.49:1 on `bg_dim`, so not for text.
 - **Moss Gray** (`grey0`): off: muted audio, Bluetooth off, a display that is switched off, a disabled control, the empty notification center's bell. 3.74:1 on `bg_dim`, 3.21:1 on `bg0`.
 
 The file's other tokens (`bg4`, `bg5`, `bg_visual`, the `bg_red` to `bg_purple` tints and `aqua`) are not chrome colors; `aqua` appears only as the RAM label in the bar's load tip.
@@ -316,7 +316,7 @@ Depth is tone and edge, not lift. A sheet is the darkest plane on screen (`bg_di
 
 ## Shapes
 
-Corners follow one scale: 12px for windows and containers (Hyprland's `decoration.rounding`, with `rounding_power` 2), 8px for controls nested inside them, and a pill for anything fully round. A corner that meets a screen edge stays square: the polkit sheet's top corners, the docked hangul strip. `Theme.radius` names them `surface`, `control` and `pill`. Edges are 1px hairlines; the only heavier lines are the 2px window border, the 2px focus ring, and the keycap lip.
+Corners follow one scale: 12px for windows and containers (Hyprland's `decoration.rounding`, with `rounding_power` 2), 8px for controls nested inside them, and a pill for anything fully round. The focused window is square, and unfocused windows have no visible border (their 2px stays reserved, transparent, so nothing moves on a focus change). A corner that meets a screen edge stays square: the polkit sheet's top corners, the docked hangul strip. `Theme.radius` names them `surface`, `control` and `pill`. Edges are 1px hairlines; the only heavier lines are the 2px window border, the 2px focus ring, and the keycap lip.
 
 On the scale today: the polkit sheet, the keybind sheet, the hangul board, the bar islands, the bar's menus and open sheets, the notification popups, center and the cards in it, the launcher's sheet, the clipboard history and its preview card, the dash panel and its cards, and quick settings' session buttons at 12px; the polkit field and band, the lock screen's PIN field and band, the Wi-Fi page's field and the join failure bands, the keybind sheet's filter, keys and caps, the hangul keys, the bar's workspace pills, menu rows, tips and cover art, the tray grid's cells, the launcher's field and grid cells, and the dash panel's quota blocks at 8px; the shell's buttons, icon buttons, count pill, avatars and progress bars, the bar's buttons and the tray's attention slots, the player sheet's buttons, today's marker and progress meter, the polkit lens dot and buttons, the keybind sheet's mode switch and its segments, quick settings' tiles, rows, "Open" buttons, sliders and switch, the launcher's and the clipboard's list rows, the dash panel's row washes, quota meters and status dots, and the hangul home-key bumps as pills.
 

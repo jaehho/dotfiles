@@ -55,11 +55,11 @@ package.loaded["themes.foliage"] = nil
 local ok_theme, palette = pcall(require, "themes.foliage")
 if not ok_theme or type(palette) ~= "table" or palette.greenAlpha == nil then
     hl.notification.create({ text = "foliage.lua failed to load", timeout = 10000, icon = "error" })
-    palette = { greenAlpha = "a7c080", grey1Alpha = "859289", bg_dimAlpha = "292927" }
+    palette = { greenAlpha = "a7c080", bg_dimAlpha = "292927" }
 end
 local clr = {
     active   = "rgba(" .. palette.greenAlpha .. "ee)",
-    inactive = "rgba(" .. palette.grey1Alpha .. "aa)",
+    inactive = "rgba(00000000)",
     shadow   = "rgba(" .. palette.bg_dimAlpha .. "ee)",
 }
 
