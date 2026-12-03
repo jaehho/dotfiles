@@ -224,11 +224,12 @@ vim.api.nvim_create_autocmd('VimLeavePre', {
   end,
 })
 
--- Open the notebook in Firefox. tabctl (~/projects/tabctl) brings
--- forward a tab already showing it, matched on server and file since
--- marimo rewrites its other query parameters, or opens a new one;
--- without tabctl, or when it cannot reach Firefox, xdg-open opens a
--- tab. marimo-view (home/laptop) is an unused WebKit experiment.
+-- Open the notebook in the marimo-notebooks window (home/laptop), a
+-- Firefox of its own that brings forward the tab already showing it,
+-- matched on server and file since marimo rewrites its other query
+-- parameters, or opens a new one. Without it, or when it fails,
+-- xdg-open opens a tab in the default browser. marimo-view
+-- (home/laptop) is an unused WebKit experiment.
 local function show_marimo(server, src)
   local host = marimo_url_host(server.host)
   local file = server.file_key or src
@@ -241,8 +242,8 @@ local function show_marimo(server, src)
   local function xdg_open()
     vim.fn.jobstart({ 'xdg-open', url }, { detach = true })
   end
-  if vim.fn.executable 'tabctl' == 1 then
-    vim.system({ 'tabctl', 'open', url, '--match-param', 'file' }, { text = true }, function(out)
+  if vim.fn.executable 'marimo-notebooks' == 1 then
+    vim.system({ 'marimo-notebooks', url }, { text = true }, function(out)
       if out.code ~= 0 then
         vim.schedule(xdg_open)
       end

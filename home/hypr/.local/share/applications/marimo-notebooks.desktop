@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=marimo notebooks
+Comment=marimo notebooks in a Firefox window of their own
+Exec=marimo-notebooks %u
+Icon=firefox-developer-edition
+Terminal=false
+Categories=Development;
+StartupWMClass=marimo-notebooks

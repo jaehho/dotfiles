@@ -1,0 +1,88 @@
+#!/bin/bash
+# marimo-notebooks [URL]: marimo notebooks in a Firefox window of their
+# own, one tab per notebook, apart from the browser's pages.
+#
+# Firefox Developer Edition on a profile of its own, with the toolbars
+# hidden and the tab bar kept. Its tabctl extension runs with
+# TABCTL_INSTANCE set, so `tabctl --instance marimo-notebooks` reaches
+# this window and not the main Firefox (tabctl's README, "More than one
+# Firefox"). A URL goes to the tab already showing that notebook (same
+# server and ?file=) or to a new tab, and the window comes forward; the
+# window starts first when it is not running.
+set -euo pipefail
+
+name=marimo-notebooks
+profile="${MARIMO_NOTEBOOKS_PROFILE:-${XDG_DATA_HOME:-$HOME/.local/share}/$name}"
+log="${XDG_STATE_HOME:-$HOME/.local/state}/$name/firefox.log"
+tabctl_checkout="${TABCTL_SRC:-$HOME/projects/tabctl}"
+# The tabctl extension connects a second or so after Firefox starts.
+connect_tries=20
+connect_wait_s=0.25
+
+# Firefox links lock to "IP:+PID" while it runs on the profile; a crash
+# leaves the link behind, so the PID must still be Firefox.
+running() {
+    local lock pid
+    lock=$(readlink "$profile/lock" 2>/dev/null) || return 1
+    pid=${lock##*+}
+    [[ $(readlink "/proc/$pid/exe" 2>/dev/null) == */firefox ]]
+}
+
+focus_window() {
+    hyprctl dispatch "hl.dsp.focus({ window = \"class:^($name)\$\" })" >/dev/null || true
+}
+
+# The signed release that tabctl's updates.json names last, as the main
+# Firefox has it; Firefox keeps it up to date from then on.
+install_tabctl_extension() {
+    local xpi="$profile/extensions/tabctl@jaeho.dev.xpi" updates link hash tmp
+    [ -e "$xpi" ] && return
+    updates="$tabctl_checkout/updates.json"
+    [ -f "$updates" ] || return 0
+    read -r link hash < <(python3 -I -c '
+import json, sys
+last = json.load(open(sys.argv[1]))["addons"]["tabctl@jaeho.dev"]["updates"][-1]
+print(last["update_link"], last["update_hash"].removeprefix("sha256:"))
+' "$updates")
+    mkdir -p "$profile/extensions"
+    tmp=$(mktemp "$xpi.XXXXXX")
+    if curl -fsSL -o "$tmp" "$link" && echo "$hash  $tmp" | sha256sum --check --status; then
+        mv "$tmp" "$xpi"
+    else
+        rm -f "$tmp"
+        echo "$name: no tabctl extension: fetching $link failed" >&2
+    fi
+}
+
+if running; then
+    if [ $# -gt 0 ]; then
+        for ((try = 1; ; try++)); do
+            tabctl --instance "$name" open "$1" --match-param file >/dev/null && break
+            ((try < connect_tries)) || exit 1
+            sleep "$connect_wait_s"
+        done
+    fi
+    focus_window
+    exit
+fi
+
+mkdir -p "$profile/chrome" "$(dirname "$log")"
+# Rewritten at every launch, so this script holds the whole setup.
+# autoDisableScopes leaves out the profile's own scope (1), so the
+# extension placed there starts enabled instead of asking first.
+cat >"$profile/user.js" <<'PREFS'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("extensions.autoDisableScopes", 14);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+PREFS
+cat >"$profile/chrome/userChrome.css" <<'CSS'
+#nav-bar, #PersonalToolbar {
+    visibility: collapse !important;
+}
+CSS
+install_tabctl_extension
+
+TABCTL_INSTANCE=$name setsid -f firefox-developer-edition --no-remote \
+    --name "$name" --profile "$profile" "$@" >"$log" 2>&1

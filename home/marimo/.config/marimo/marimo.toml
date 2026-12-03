@@ -73,7 +73,7 @@ autosave_delay = 1000
 format_on_save = false
 
 [server]
-browser = "default"
+browser = "marimo-notebooks %s"
 follow_symlink = false
 
 [snippets]
