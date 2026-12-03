@@ -685,7 +685,7 @@ hl.window_rule({
 -- Float common dialogs
 hl.window_rule({
     name  = "float-dialogs",
-    match = { class = "^(nm-connection-editor|org.gnome.Calculator|xdg-desktop-portal-gtk)$" },
+    match = { class = "^(org.gnome.Calculator|xdg-desktop-portal-gtk)$" },
 
     float = true,
 })
