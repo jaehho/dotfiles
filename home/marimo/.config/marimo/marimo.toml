@@ -27,13 +27,13 @@ default_table_max_columns = 50
 default_table_page_size = 10
 default_width = "medium"
 reference_highlighting = true
-theme = "light"
+theme = "system"
 
 [formatting]
 line_length = 79
 
 [keymap]
-preset = "vim"
+preset = "default"
 vimrc = "/home/jaeho/.config/marimo/marimo.vimrc"
 
 [keymap.overrides]
