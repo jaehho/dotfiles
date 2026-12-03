@@ -18,4 +18,4 @@ The managers bullet in the global `AGENTS.md` defines the role and what the sess
 - Before a merge, check for conflicts without touching a checkout: `git merge-tree --write-tree <target> <branch>`.
 - Pass on a worker's lead as a lead, not a finding, and keep each fix a worker offers on your list until the user takes it or drops it.
 - When a session is renamed or another manager takes over, tell the sessions below once.
-- Before a reboot, run `tmux-claude save`; afterwards, `tmux-claude restore` rebuilds the panes and resumes their sessions.
+- Before a reboot, run `~/.tmux/plugins/tmux-resurrect/scripts/save.sh` (the user's prefix C-s), which also records each pane's Claude session; afterwards, `~/.tmux/plugins/tmux-resurrect/scripts/restore.sh` (prefix C-r) rebuilds the panes and resumes their sessions.

@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Save tmux panes and their Claude Code sessions; rebuild them later.
+"""Let tmux-resurrect bring back Claude Code sessions.
 
-tmux-claude save                  runs after every tmux-resurrect save
-tmux-claude restore [--dry-run]   runs after every tmux-resurrect restore
+tmux-resurrect saves and restores the panes and the apps running in them
+(prefix C-s, prefix C-r, and continuum every 15 minutes). Its hooks in
+~/.tmux.conf run this script for what it cannot do for Claude:
 
-restore builds missing tmux sessions. In a session that already exists
-(as after tmux-resurrect, which restarts nvim itself) it only resumes
-Claude, and types into the saved pane only if a shell is all that runs
-there. A Claude session that is already running is skipped.
+tmux-claude save STATE_FILE   after resurrect writes STATE_FILE, makes each
+                              Claude pane's command resume its session by
+                              id, and mirrors Claude's /tmp scratch folders
+tmux-claude restore           before resurrect restarts the apps, copies
+                              the scratch folders back, as a reboot clears
+                              /tmp
 
-A save holds each pane's folder, the Claude session running in it
-(resumed by id), and whether it ran nvim. A save that matches the latest
-one is not written. Claude's /tmp scratch folders, which a reboot clears,
-are mirrored into one folder per boot, so saves made after a reboot never
-overwrite the copy from before it. Saves older than 30 days are deleted
-(the newest 5 always stay, as tmux-resurrect does with its own), and so
-are the mirrors of all but the newest 3 boots.
+A resume command also lets the session into the folder it last worked in
+(from its transcript) when that lies outside the folder it started in.
+Scratch is mirrored into one folder per boot, so saves made after a reboot
+never overwrite the copy from before it, and the mirrors of all but the
+newest 3 boots are deleted.
 """
 
 import argparse
@@ -24,27 +25,29 @@ import os
 import shlex
 import shutil
 import subprocess
-import time
 from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
-STATE = Path.home() / ".local/state/tmux-claude"
-MIRRORS = STATE / "scratch"
+MIRRORS = Path.home() / ".local/state/tmux-claude/scratch"
 SESSIONS = Path.home() / ".claude/sessions"
+TRANSCRIPTS = Path.home() / ".claude/projects"
 SCRATCH = Path(f"/tmp/claude-{os.getuid()}")
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
-KEEP_DAYS = 30
-KEEP_SAVES = 5
 # The current boot, the one that crashed, and one more in case the
 # current boot also ends before its restore.
 KEEP_MIRRORS = 3
-DAY = 86400
 # rsync's exit code when files vanished while it ran, as live /tmp files do.
 RSYNC_VANISHED = 24
-FIELDS = (
-    "session_name window_index window_name window_layout pane_index "
-    "pane_pid pane_current_command pane_current_path"
-).split()
+# The newest transcript lines that are searched for the session's folder.
+TRANSCRIPT_TAIL_BYTES = 1 << 20
+
+
+class Pane(NamedTuple):
+    session: str
+    window: str
+    index: str
+    window_name: str
 
 
 def run(*args: str) -> str:
@@ -64,10 +67,90 @@ def parent(pid: int) -> int:
 def live_claude() -> list[dict]:
     found = []
     for path in SESSIONS.glob("*.json"):
-        data = json.loads(path.read_text())
+        # Claude rewrites these files while it runs, and the save must not
+        # fail on one caught half-written or just deleted.
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            print(f"skipping unreadable {path.name}")
+            continue
         if Path(f"/proc/{data['pid']}").exists():
             found.append(data)
     return found
+
+
+def read_panes() -> dict[int, Pane]:
+    fmt = "#{pane_pid}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_name}"
+    panes = {}
+    for line in run("tmux", "list-panes", "-a", "-F", fmt).splitlines():
+        pid, *fields = line.split("\t")
+        panes[int(pid)] = Pane(*fields)
+    return panes
+
+
+def last_cwd(
+    transcript: Path, *, tail_bytes: int = TRANSCRIPT_TAIL_BYTES
+) -> str | None:
+    with transcript.open("rb") as f:
+        f.seek(max(0, transcript.stat().st_size - tail_bytes))
+        lines = f.read().decode(errors="replace").splitlines()
+    for line in reversed(lines):
+        try:
+            cwd = json.loads(line).get("cwd")
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        if cwd:
+            return cwd
+    return None
+
+
+def resume_command(claude: dict, moved_to: str | None) -> str:
+    """`--add-dir` takes several folders, so it goes before another flag."""
+    args = ["claude"]
+    if moved_to and not Path(moved_to).is_relative_to(claude["cwd"]):
+        args += ["--add-dir", moved_to]
+    args += ["--resume", claude["sessionId"]]
+    if claude.get("nameSource") == "user":
+        args += ["--name", claude["name"]]
+    return shlex.join(args)
+
+
+def resume_commands(panes: dict[int, Pane], sessions: list[dict]) -> dict[Pane, str]:
+    """The resume command for each pane that runs a Claude session. A
+    background session (no pane of its own, such as one opened from the
+    agent view) takes the first pane of the window named after it."""
+    firsts = [p for p in panes.values() if p.index == "1"]
+    commands = {}
+    for claude in sessions:
+        pid = int(claude["pid"])
+        while pid > 1 and pid not in panes:
+            pid = parent(pid)
+        named = (p for p in firsts if p.window_name == claude.get("name"))
+        pane = panes.get(pid) or next(named, None)
+        if pane is None:
+            print(
+                f"no pane for Claude session {claude.get('name')} {claude['sessionId']}"
+            )
+            continue
+        transcript = next(TRANSCRIPTS.glob(f"*/{claude['sessionId']}.jsonl"), None)
+        moved_to = last_cwd(transcript) if transcript else None
+        commands[pane] = resume_command(claude, moved_to)
+    return commands
+
+
+def set_pane_commands(state: str, commands: dict[Pane, str]) -> str:
+    """Put each command in the full-command field of its pane's line in a
+    tmux-resurrect save, where restore reads what to run."""
+    by_place = {(p.session, p.window, p.index): c for p, c in commands.items()}
+    lines = []
+    for line in state.splitlines():
+        fields = line.split("\t")
+        if fields[0] == "pane" and (
+            command := by_place.get((fields[1], fields[2], fields[5]))
+        ):
+            fields[10] = f":{command}"
+        lines.append("\t".join(fields))
+    return "\n".join(lines) + "\n"
 
 
 def newest_first(paths: Iterable[Path]) -> list[Path]:
@@ -80,248 +163,53 @@ def sync_scratch(mirror: Path) -> None:
     others = newest_first(m for m in MIRRORS.glob("*") if m != mirror)
     link = [f"--link-dest={others[0]}"] if others else []
     mirror.mkdir(parents=True, exist_ok=True)
-    print(f"syncing Claude scratch folders to {mirror}")
     done = subprocess.run(
         ["rsync", "-a", "--delete", *link, f"{SCRATCH}/", f"{mirror}/"],
         check=False,
     )
     if done.returncode not in (0, RSYNC_VANISHED):
-        print(f"rsync failed with exit code {done.returncode}")
+        print(f"rsync to {mirror} failed with exit code {done.returncode}")
     else:
-        print("scratch synced")
+        print(f"scratch mirrored to {mirror}")
     os.utime(mirror)
+    for old in newest_first(MIRRORS.glob("*"))[KEEP_MIRRORS:]:
+        print(f"deleting scratch mirror {old.name}")
+        shutil.rmtree(old)
 
 
-def prune(now: float) -> None:
-    saves = newest_first(p for p in STATE.glob("2*-*") if p.is_dir())
-    for folder in saves[KEEP_SAVES:]:
-        if now - folder.stat().st_mtime > KEEP_DAYS * DAY:
-            print(f"deleting old save {folder.name}")
-            shutil.rmtree(folder)
-    for mirror in newest_first(MIRRORS.glob("*"))[KEEP_MIRRORS:]:
-        print(f"deleting scratch mirror {mirror.name}")
-        shutil.rmtree(mirror)
-
-
-def save() -> None:
-    fmt = "\t".join(f"#{{{f}}}" for f in FIELDS)
-    panes = [
-        dict(zip(FIELDS, line.split("\t")))
-        for line in run("tmux", "list-panes", "-a", "-F", fmt).splitlines()
-    ]
-    by_pid = {int(p["pane_pid"]): p for p in panes}
-    loose = []
-    for data in live_claude():
-        pid = int(data["pid"])
-        while pid > 1 and pid not in by_pid:
-            pid = parent(pid)
-        entry = {
-            "id": data["sessionId"],
-            "cwd": data["cwd"],
-            "name": data.get("name"),
-            "named": data.get("nameSource") == "user",
-            "status": data.get("status"),
-        }
-        if pid in by_pid:
-            by_pid[pid]["claude"] = entry
-        else:
-            loose.append(entry)
-    mirror = MIRRORS / BOOT_ID.read_text().strip()
-    manifest = {
-        "panes": panes,
-        "loose": loose,
-        "scratch": f"../{MIRRORS.name}/{mirror.name}",
-    }
-    latest = STATE / "latest"
-    if (latest / "manifest.json").is_file() and manifest == json.loads(
-        (latest / "manifest.json").read_text()
-    ):
-        print(f"{len(panes)} panes unchanged since {latest.resolve().name}")
-    else:
-        folder = STATE / time.strftime("%Y%m%d-%H%M%S")
-        folder.mkdir(parents=True)
-        (folder / "manifest.json").write_text(json.dumps(manifest, indent=1))
-        latest.unlink(missing_ok=True)
-        latest.symlink_to(folder.name)
-        print(f"saved {len(panes)} panes to {folder}")
-        for p in panes:
-            if c := p.get("claude"):
-                where = f"{p['session_name']}:{p['window_name']}"
-                print(f"  {where:22} {c['name']} ({c['status']}) {c['id'][:8]}")
-        for c in loose:
-            print(f"  no pane: {c['name']} ({c['status']}) {c['id']}")
+def save(state_file: Path) -> None:
+    commands = resume_commands(read_panes(), live_claude())
+    state_file.write_text(set_pane_commands(state_file.read_text(), commands))
+    print(f"{len(commands)} Claude panes set to resume in {state_file.name}")
     if SCRATCH.is_dir():
-        sync_scratch(mirror)
-    prune(time.time())
+        sync_scratch(MIRRORS / BOOT_ID.read_text().strip())
 
 
-def command_for(claude: dict) -> str:
-    args = ["claude", "--resume", claude["id"]]
-    if claude["named"]:
-        args += ["--name", claude["name"]]
-    return shlex.join(args)
-
-
-def restore(
-    folder: Path,
-    dry: bool,
-    socket: str | None,
-    start: bool,
-    only: list[str],
-    skip: list[str],
-) -> None:
-    manifest = json.loads((folder / "manifest.json").read_text())
-    base = ["tmux", "-L", socket, "-f", "/dev/null"] if socket else ["tmux"]
-    panes = manifest["panes"]
-    # A background session (no pane of its own, such as one opened from
-    # the agent view) takes over the pane that showed it: same folder,
-    # a window named after it.
-    for entry in manifest["loose"]:
-        for p in panes:
-            if p["window_name"] == entry["name"] and p["pane_index"] == "1":
-                p["claude"] = entry
-    # Saves from before the per-boot mirrors hold their copy in "scratch".
-    scratch = folder / manifest.get("scratch", "scratch")
-    this_boot = scratch.name == BOOT_ID.read_text().strip()
-    if not dry and scratch.is_dir() and not this_boot and not socket:
-        SCRATCH.mkdir(mode=0o700, exist_ok=True)
-        subprocess.run(
-            ["cp", "-a", "--update=none", f"{scratch}/.", str(SCRATCH)],
-            check=False,
-        )
-        print("scratch folders copied back")
-
-    def tmux(*args: str) -> str:
-        if dry:
-            print("tmux", shlex.join(args))
-            return "%dry"
-        return run(*base, *args).strip()
-
-    def query(*args: str) -> list[str]:
-        done = subprocess.run(
-            [*base, *args], capture_output=True, text=True, check=False
-        )
-        return done.stdout.splitlines()
-
-    running = {d["sessionId"] for d in live_claude()}
-
-    def line_for(p: dict) -> str | None:
-        if c := p.get("claude"):
-            if c["id"] in running or c["name"] in skip:
-                return None
-            return command_for(c)
-        return "nvim" if p["pane_current_command"] == "nvim" else None
-
-    def folder_of(p: dict) -> str:
-        cwd = p["pane_current_path"].removesuffix(" (deleted)")
-        if c := p.get("claude"):
-            cwd = c["cwd"]
-        return cwd if Path(cwd).is_dir() else str(Path.home())
-
-    existing = set(query("list-sessions", "-F", "#{session_name}"))
-    fmt = (
-        "#{session_name}:#{window_index}.#{pane_index}\t#{window_name}\t"
-        "#{pane_id}\t#{pane_current_command}\t#{pane_current_path}"
+def restore() -> None:
+    this_boot = BOOT_ID.read_text().strip()
+    earlier = newest_first(m for m in MIRRORS.glob("*") if m.name != this_boot)
+    if not earlier:
+        print("no scratch mirror from an earlier boot")
+        return
+    SCRATCH.mkdir(mode=0o700, exist_ok=True)
+    subprocess.run(
+        ["cp", "-a", "--update=none", f"{earlier[0]}/.", str(SCRATCH)],
+        check=False,
     )
-    here = {
-        target: rest
-        for target, *rest in (
-            line.split("\t")
-            for line in query("list-panes", "-a", "-F", fmt)
-        )
-    }
-    windows: dict[tuple[str, int], list[dict]] = {}
-    for p in panes:
-        if only and p["session_name"] not in only:
-            continue
-        key = (p["session_name"], int(p["window_index"]))
-        windows.setdefault(key, []).append(p)
-    made: set[str] = set()
-    for (session, index), group in sorted(windows.items()):
-        group.sort(key=lambda p: int(p["pane_index"]))
-        if session in existing:
-            for p in group:
-                # tmux-resurrect starts nvim itself. A second nvim, typed
-                # while the pane's shell is still starting, reaches the
-                # first one as keystrokes.
-                line = line_for(p) if p.get("claude") else None
-                if not line:
-                    continue
-                target = f"{session}:{index}.{p['pane_index']}"
-                label = f"{target} ({p['window_name']})"
-                found = here.get(target)
-                # tmux renames windows itself, so the folder also matches.
-                if not found or (
-                    found[0] != p["window_name"] and found[3] != folder_of(p)
-                ):
-                    print(f"skip {label}: no matching pane for: {line}")
-                    continue
-                _, pane, command, cwd = found
-                if command not in ("fish", "bash", "zsh"):
-                    print(f"skip {label}: {command} is running there")
-                    continue
-                if cwd != folder_of(p):
-                    line = f"cd {shlex.quote(folder_of(p))} && {line}"
-                if start:
-                    tmux("send-keys", "-t", pane, line, "Enter")
-                    if not dry:
-                        print(f"{label}: {line}")
-            continue
-        # tmux renumbers digit-named sessions by a hook; keep them apart.
-        name = f"restored-{session}" if session.isdigit() else session
-        first = None
-        for p in group:
-            where = ["-c", folder_of(p), "-P", "-F", "#{pane_id}"]
-            if first is None and name not in made:
-                pane = tmux(
-                    "new-session", "-d", "-s", name, "-x", "200", "-y", "50",
-                    "-n", p["window_name"], *where,
-                )  # fmt: skip
-                made.add(name)
-                first = pane
-            elif first is None:
-                pane = tmux(
-                    "new-window", "-d", "-t", f"{name}:",
-                    "-n", p["window_name"], *where,
-                )  # fmt: skip
-                first = pane
-            else:
-                pane = tmux("split-window", "-d", "-t", first, *where)
-                tmux("select-layout", "-t", first, "tiled")
-            if start and (line := line_for(p)):
-                tmux("send-keys", "-t", pane, line, "Enter")
-        tmux("select-layout", "-t", first, group[0]["window_layout"])
+    print(f"scratch folders copied back from {earlier[0]}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("save")
-    back = sub.add_parser("restore")
-    back.add_argument("--from", dest="folder", type=Path)
-    back.add_argument("--dry-run", action="store_true")
-    back.add_argument("--socket", help="restore into a scratch tmux server")
-    back.add_argument(
-        "--no-start", action="store_true", help="open panes, run nothing"
-    )
-    back.add_argument(
-        "--session", action="append", default=[], help="only this one"
-    )
-    back.add_argument(
-        "--skip", action="append", default=[], help="a Claude name to leave"
-    )
+    saving = sub.add_parser("save")
+    saving.add_argument("state_file", type=Path, help="the tmux-resurrect save")
+    sub.add_parser("restore")
     args = parser.parse_args()
     if args.action == "save":
-        save()
+        save(args.state_file)
     else:
-        restore(
-            args.folder or STATE / "latest",
-            args.dry_run,
-            args.socket,
-            not args.no_start,
-            args.session,
-            args.skip,
-        )
+        restore()
 
 
 if __name__ == "__main__":
