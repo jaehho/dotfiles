@@ -78,7 +78,6 @@ local function started_by_agent(pid)
   end
   return false
 end
-M.started_by_agent = started_by_agent
 
 local function marimo_registry()
   local entries = {}

@@ -27,5 +27,3 @@ if vim.v.vim_did_enter == 1 then
 else
   vim.api.nvim_create_autocmd('VimEnter', { desc = 'Drop matchit a% so it does not nest under mini.ai a', callback = drop_matchit_a })
 end
-
-require('config.marimo_hints').setup()
