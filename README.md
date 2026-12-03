@@ -55,9 +55,9 @@ stow --no-folding --ignore='btop\.conf' -d home -t ~ tmux nvim fish git theme ag
 
 On both machines, the first interactive fish of each day runs `dotfiles-pull` in the background: it fast-forwards, restows the machine's packages (wonlab's list and ignores are in `home/wonlab/.config/fish/conf.d/wonlab.fish`; the laptop's default is every package but `wonlab`), and runs `Lazy! restore` when the lockfile changed. If both machines committed since the last pull, the pull fails and every shell says so until `git pull --rebase` fixes it. Ubuntu has no `delta` or `bat` without sudo, so their release binaries are in `~/.local/bin`, with `fd` linking `fdfind`.
 
-## Agents (Claude Code, Codex, Antigravity)
+## Agents (Claude Code)
 
-`home/agents/` stows the shared global instructions (`~/.agents/AGENTS.md`) and skills (`~/.agents/skills/`). `home/claude/`, `home/codex/`, and `home/antigravity/` link each tool's global instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md`) and each skill (`~/.claude/skills/<name>`, `~/.gemini/config/skills/<name>`) back to `home/agents/skills/<name>`, as directory symlinks (Codex ignores a symlinked `SKILL.md`, so the real folders are stow-ignored), keeping per-tool settings, hooks, and MCP configs in their own packages. Machine-local/private notes stay untracked in `~/.agents/AGENTS.local.md`.
+`home/agents/` stows the shared global instructions (`~/.agents/AGENTS.md`) and skills (`~/.agents/skills/`). `home/claude/` links the global instructions (`~/.claude/CLAUDE.md`) and each skill (`~/.claude/skills/<name>`) back to `home/agents/skills/<name>`, as directory symlinks (the real folders are stow-ignored), and keeps its own settings, hooks, and MCP configs. Machine-local/private notes stay untracked in `~/.agents/AGENTS.local.md`.
 
 Manage plugins and MCP servers in `~/.claude` with `/plugin` and `/mcp`. Own Claude Code mods live in `home/claude/mods/<name>/`, linked from `home/claude/.claude/skills/<name>` so every session loads them. `prompt-jump` scrolls to the previous or next prompt with `ctrl+up` / `ctrl+down`.
 

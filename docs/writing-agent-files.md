@@ -1,6 +1,6 @@
 # Writing agent files, rules, skills, hooks, and READMEs
 
-Claude Code checked 2026-10-09, its `AGENTS.md` support 2026-11-28; Codex and Antigravity checked 2026-11-28 (their docs, and Codex's source on main; installed Codex is 0.172.0). These tools change, so recheck the sources at the end before you rely on a number here.
+Claude Code checked 2026-10-09, its `AGENTS.md` support 2026-11-28; Codex and Antigravity checked 2026-11-28 (their docs, and Codex's source on main; installed Codex is 0.172.0). Codex and Antigravity were removed from this machine and these dotfiles on 2026-12-03; what is said about them below is kept as reference. These tools change, so recheck the sources at the end before you rely on a number here.
 
 Terms: a harness is the program that runs the model: Claude Code, Codex, or Antigravity (`agy`, which reads `~/.gemini/config/`). An agent file is the instructions a harness loads as context: `AGENTS.md`, with a `CLAUDE.md` link beside it for Claude Code. The frontmatter is the block at the top of a SKILL.md file, between `---` lines. Compaction is a harness's summary of a long session, which frees context.
 

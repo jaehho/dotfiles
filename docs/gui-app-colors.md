@@ -17,7 +17,7 @@ These keep their own default colors. Do not theme them again.
 
 ## No port
 
-visidata, thunar, qalculate, hyprpaper keep defaults.
+thunar, qalculate, hyprpaper keep defaults.
 
 ## Own apps
 
