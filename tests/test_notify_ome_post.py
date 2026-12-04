@@ -92,8 +92,14 @@ class TestOmePost(unittest.TestCase):
             "XDG_RUNTIME_DIR": str(self.tmp / "run"),
             "XDG_STATE_HOME": str(self.tmp / "state"),
             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent",
-            "OME_SESSION_HOOK_URL": f"http://127.0.0.1:{port}/hooks/session",
+            # Anything but the local listener goes to a dead proxy, so a run
+            # whose URL seam fails never posts the test token to the real ome.
+            "ALL_PROXY": "http://127.0.0.1:9",
+            "NO_PROXY": "127.0.0.1",
         }
+        (home / ".config/ome/session-hook-url").write_text(
+            f"http://127.0.0.1:{port}/hooks/session\n"
+        )
 
     def post_for(self, event):
         subprocess.run(
@@ -150,6 +156,18 @@ class TestOmePost(unittest.TestCase):
         self.assertEqual(body["notification_type"], "permission_prompt")
         self.assertEqual(body["title"], "Claude Code")
         self.assertEqual(body["message"], "Claude needs your permission to use Bash")
+
+    def test_the_environment_cannot_move_the_post(self):
+        # A project's settings env reaches hooks; the token must not follow it.
+        elsewhere = Listener()
+        thread = threading.Thread(target=elsewhere.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(elsewhere.server_close)
+        self.addCleanup(elsewhere.shutdown)
+        port = elsewhere.server_address[1]
+        self.env["OME_SESSION_HOOK_URL"] = f"http://127.0.0.1:{port}/hooks/session"
+        self.post_for(hook_input("Stop", stop_hook_active=False))
+        self.assertTrue(elsewhere.posts.empty())
 
 
 if __name__ == "__main__":

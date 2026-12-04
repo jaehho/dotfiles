@@ -188,19 +188,25 @@ EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
 # answer is ignored (inform-only).
 # The bearer token lives outside dotfiles, in each host's
 # ~/.config/ome/session-hook.token; without it nothing is posted. The token
-# goes to curl as a header file, never on its command line.
+# goes to curl as a header file, never on its command line. A URL other than
+# ome's comes only from session-hook-url beside it, never from the
+# environment: a project's settings env reaches hooks, and would send the
+# token wherever it pointed.
 post_to_ome() {
-  local token_file="$HOME/.config/ome/session-hook.token" token body
-  [[ -r "$token_file" ]] || return 0
-  token=$(<"$token_file")
+  local dir="$HOME/.config/ome" token body
+  local url=https://ome.jaehho.com/hooks/session
+  [[ -r "$dir/session-hook.token" ]] || return 0
+  token=$(<"$dir/session-hook.token")
+  if [[ -s "$dir/session-hook-url" ]]; then
+    url=$(head -n 1 "$dir/session-hook-url")
+  fi
   body=$(jq -c --arg host "$(uname -n)" \
     '{host: $host, session_id, hook_event_name, notification_type, title,
       message, cwd}
      + if .hook_event_name == "StopFailure"
        then {error, message: .last_assistant_message} else {} end' \
     <<<"$INPUT") || return 0
-  curl -s -m 2 -o /dev/null -X POST \
-    "${OME_SESSION_HOOK_URL:-https://ome.jaehho.com/hooks/session}" \
+  curl -s -m 2 -o /dev/null -X POST "$url" \
     -H @<(printf 'Authorization: Bearer %s\n' "$token") \
     -H 'Content-Type: application/json' --data-binary "$body" || true
 }
