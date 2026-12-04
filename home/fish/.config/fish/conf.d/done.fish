@@ -20,6 +20,14 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
+# Changed in dotfiles from upstream 1.21.1, for fish in tmux in kitty under
+# Hyprland. In __done_is_process_window_focused, the Hyprland check returns
+# only when the focused window changed, so a run whose window kept focus
+# goes on to the tmux check (upstream issue 170 describes it for niri). In
+# __done_is_tmux_window_active, the pane must be active too. The kitty
+# notification is skipped inside tmux, which drops OSC 99, so notify-send
+# sends it instead.
+
 if not status is-interactive
     exit
 end
@@ -130,7 +138,7 @@ function __done_is_tmux_window_active
 
     # tmux session attached and window is active -> no notification
     # all other combinations -> send notification
-    tmux list-panes -a -F "#{session_attached} #{window_active} #{pane_pid}" | string match -q "1 1 $tmux_fish_pid"
+    tmux list-panes -a -F "#{session_attached} #{window_active} #{pane_active} #{pane_pid}" | string match -q "1 1 1 $tmux_fish_pid"
 end
 
 function __done_is_screen_window_active
@@ -155,8 +163,8 @@ function __done_is_process_window_focused
         string match --quiet --regex "^true" (swaymsg -t get_tree | jq ".. | objects | select(.id == "$__done_initial_window_id") | .visible" 2>/dev/null)
         return $status
     else if test -n "$HYPRLAND_INSTANCE_SIGNATURE"
-        and test "$__done_initial_window_id" = (hyprctl activewindow | awk 'NR==1 {print $2}')
-        return $status
+        and test "$__done_initial_window_id" != (hyprctl activewindow | awk 'NR==1 {print $2}')
+        return 1
     else if test -n "$NIRI_SOCKET"
         and test "$__done_initial_window_id" = (niri msg --json focused-window | jq ".id")
         return $status
@@ -259,7 +267,7 @@ if set -q __done_enabled
                     echo -e "\a" # bell sound
                 end
 
-            else if set -q KITTY_WINDOW_ID
+            else if set -q KITTY_WINDOW_ID; and not set -q TMUX
                 printf "\x1b]99;i=done:d=0;$title\x1b\\"
                 printf "\x1b]99;i=done:d=1:p=body;$message\x1b\\"
 
