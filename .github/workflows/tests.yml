@@ -1,7 +1,9 @@
 # The tests in tests/ guard rules that break without a word (each test's
 # docstring says which). workspace_pack.lua runs in plain Lua; Hyprland
 # links 5.5, the runner has 5.4, and both pass. Without lua those tests
-# skip, so the step that installs it also checks for it.
+# skip, so the step that installs it also checks for it; libhangul is for
+# hypr-hangul-hint's key table. Only the steno contract test skips here,
+# since it reads steno's checkout.
 name: tests
 
 on: [push, pull_request]
@@ -11,5 +13,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get install -y lua5.4 && lua -v
+      - run: sudo apt-get install -y lua5.4 libhangul1 && lua -v
       - run: python3 -m unittest discover -s tests -v
