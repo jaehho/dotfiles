@@ -1,0 +1,12 @@
+# Keys 1 to 6 pick these colours: the six of Easel's pen, in the same
+# order (PEN_PALETTE in ~/projects/easel/crates/easel-core/src/stroke.rs),
+# so a digit means one colour in both.
+[color-palette]
+palette = [
+    "#e67e80ff", # red
+    "#dbbc7fff", # yellow
+    "#a7c080ff", # green
+    "#7fbbb3ff", # blue
+    "#d3c6aaff", # white
+    "#2d353bff", # black
+]
