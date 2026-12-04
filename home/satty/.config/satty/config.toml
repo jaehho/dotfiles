@@ -1,12 +1,16 @@
-# Keys 1 to 6 pick these colours: the six of Easel's pen, in the same
-# order (PEN_PALETTE in ~/projects/easel/crates/easel-core/src/stroke.rs),
-# so a digit means one colour in both.
+# Keys 1 to 9 pick these colours: Zotero's eight annotation colours in
+# its order, then the black it adds for ink and text, the same as Easel's
+# pen (PEN_PALETTE in ~/projects/easel/crates/easel-core/src/stroke.rs).
+# Satty starts on the first.
 [color-palette]
 palette = [
-    "#e67e80ff", # red
-    "#dbbc7fff", # yellow
-    "#a7c080ff", # green
-    "#7fbbb3ff", # blue
-    "#d3c6aaff", # white
-    "#2d353bff", # black
+    "#ffd400ff", # yellow
+    "#ff6666ff", # red
+    "#5fb236ff", # green
+    "#2ea8e5ff", # blue
+    "#a28ae5ff", # purple
+    "#e56eeeff", # magenta
+    "#f19837ff", # orange
+    "#aaaaaaff", # gray
+    "#000000ff", # black
 ]
