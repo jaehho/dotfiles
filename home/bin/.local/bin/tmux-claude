@@ -88,8 +88,8 @@ class Flag(NamedTuple):
     word `--name=v` when joined."""
 
     name: str
-    values: tuple[str, ...] = ()
-    joined: bool = False
+    values: tuple[str, ...]
+    joined: bool
 
     def words(self) -> list[str]:
         if self.joined:
