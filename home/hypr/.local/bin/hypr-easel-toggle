@@ -6,8 +6,9 @@
 # hyprland.lua's easel-float rule floats each window that way as it maps.
 # A board floating over the screen (Easel's overlay mode, Ctrl+Shift+O)
 # is a layer surface named after the app, and its window is hidden
-# meanwhile: this then only ends the board's click-through (Ctrl+Shift+Y),
-# the one way back from it, since the board takes no input while it lasts.
+# meanwhile: this then hides Easel, whatever has focus, and the next press
+# launches it, which floats the board again at the view it had. So two
+# presses show what the board covers and bring it back.
 # The development window (dev.jaeho.Easel.Devel) is never matched.
 
 class=dev.jaeho.Easel
@@ -61,7 +62,7 @@ easel_of() {
 
 active=$(hyprctl activewindow -j)
 if pid=$(floating_pid) && [[ -n $pid ]]; then
-    easel_of "$pid" click-through off
+    easel_of "$pid" hide
 elif [[ $(jq -r '.class // empty' <<<"$active") == "$class" ]]; then
     easel_of "$(jq -r '.pid' <<<"$active")" hide
 elif addr=$(easel_window) && [[ -n $addr ]]; then
