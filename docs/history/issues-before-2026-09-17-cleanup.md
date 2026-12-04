@@ -1359,7 +1359,7 @@ hyprctl monitors -j | grep dpmsStatus     # false = worked; true = re-woken
 **Unrelated but visible in the same logs:** the Goodix touchscreen
 (`GTX7937:00`, IRQ 108) free-runs at ~525 interrupts/s untouched — millions per
 session. It is not a wake source so it does not block sleep, but it holds the
-package out of deep C-states and costs idle battery. Not yet fixed.
+package out of deep C-states and costs idle battery. Cause found 2026-12-04 (an HP firmware bug that disconnects the interrupt pin); see #109.
 
 ---
 
