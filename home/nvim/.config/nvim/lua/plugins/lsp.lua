@@ -62,6 +62,11 @@ return {
             end,
           },
         },
+        -- Arch ships qmlls as qmlls6 (qt6-declarative). mason = false keeps
+        -- LazyVim from installing mason's qmlls, a Qt nightly build: qmlls
+        -- should match the Qt that Quickshell runs on, whose import paths
+        -- Quickshell writes into each shell's .qmlls.ini.
+        qmlls = { cmd = { 'qmlls6' }, mason = false },
         rust_analyzer = {},
         tinymist = {},
         ty = {},
