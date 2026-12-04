@@ -114,14 +114,25 @@ if [[ "${1:-}" == "focus" ]]; then
   target=$(unquote "${4:-}")
 
   recover_hypr || true
-  if [[ -n "$addr" ]] && window_alive "$addr"; then
-    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
-  fi
   if [[ -n "$target" ]]; then
     # target is a pane id (%N), or session:window.pane on older toasts.
     # select-window resolves a pane id to the window holding it.
     tmux ${socket:+-S "$socket"} select-window -t "${target%.*}" 2>/dev/null || true
     tmux ${socket:+-S "$socket"} select-pane -t "$target" 2>/dev/null || true
+    # A session no client shows has no window of its own: the address hook
+    # mode recorded for it belongs to the client of another session, which
+    # tmux answered with. Open a kitty attached to the session instead.
+    read -r pane attached session < <(tmux ${socket:+-S "$socket"} \
+      display-message -t "$target" -p '#{pane_id} #{session_attached} #{session_id}' \
+      2>/dev/null) || true
+    if [[ "${pane:-}" == "${target##*.}" && "${attached:-}" == 0 ]]; then
+      setsid -f kitty -e tmux ${socket:+-S "$socket"} attach-session -t "$session" \
+        </dev/null >/dev/null 2>&1
+      exit 0
+    fi
+  fi
+  if [[ -n "$addr" ]] && window_alive "$addr"; then
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
   fi
   exit 0
 fi
