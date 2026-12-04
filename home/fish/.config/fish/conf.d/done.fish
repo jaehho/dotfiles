@@ -21,12 +21,21 @@
 # SOFTWARE.
 
 # Changed in dotfiles from upstream 1.21.1, for fish in tmux in kitty under
-# Hyprland. In __done_is_process_window_focused, the Hyprland check returns
-# only when the focused window changed, so a run whose window kept focus
-# goes on to the tmux check (upstream issue 170 describes it for niri). In
-# __done_is_tmux_window_active, the pane must be active too. The kitty
-# notification is skipped inside tmux, which drops OSC 99, so notify-send
-# sends it instead.
+# Hyprland:
+# - __done_is_process_window_focused has no Hyprland branch, so Hyprland
+#   takes the generic window id comparison: a run whose window kept focus
+#   goes on to the tmux check instead of counting as seen (upstream issue
+#   170 describes the same early return for niri).
+# - __done_is_tmux_window_active needs the pane active too, and counts a
+#   session as attached with any number of clients: session_attached is
+#   that number, and matching it against 1 read a session with both the
+#   laptop and the phone on it as unseen.
+# - hyprctl gives up after 1 s, as in notify.sh, so a hung compositor does
+#   not hold every command for hyprctl's own 5 s.
+# - The kitty notification is skipped inside tmux, which drops OSC 99, so
+#   notify-send sends it instead.
+# conf.d/00-tmux-env.fish restores HYPRLAND_INSTANCE_SIGNATURE before this
+# file decides whether to turn itself on.
 
 if not status is-interactive
     exit
@@ -91,7 +100,7 @@ function __done_get_focused_window_id
         and type -q jq
         swaymsg --type get_tree | jq '.. | objects | select(.focused == true) | .id'
     else if test -n "$HYPRLAND_INSTANCE_SIGNATURE"
-        hyprctl activewindow | awk 'NR==1 {print $2}'
+        timeout 1 hyprctl activewindow | awk 'NR==1 {print $2}'
     else if test -n "$NIRI_SOCKET"
         and type -q jq
         niri msg --json focused-window | jq ".id"
@@ -138,7 +147,7 @@ function __done_is_tmux_window_active
 
     # tmux session attached and window is active -> no notification
     # all other combinations -> send notification
-    tmux list-panes -a -F "#{session_attached} #{window_active} #{pane_active} #{pane_pid}" | string match -q "1 1 1 $tmux_fish_pid"
+    tmux list-panes -a -F "#{?session_attached,1,0} #{window_active} #{pane_active} #{pane_pid}" | string match -q "1 1 1 $tmux_fish_pid"
 end
 
 function __done_is_screen_window_active
@@ -162,9 +171,6 @@ function __done_is_process_window_focused
         and test -n "$SWAYSOCK"
         string match --quiet --regex "^true" (swaymsg -t get_tree | jq ".. | objects | select(.id == "$__done_initial_window_id") | .visible" 2>/dev/null)
         return $status
-    else if test -n "$HYPRLAND_INSTANCE_SIGNATURE"
-        and test "$__done_initial_window_id" != (hyprctl activewindow | awk 'NR==1 {print $2}')
-        return 1
     else if test -n "$NIRI_SOCKET"
         and test "$__done_initial_window_id" = (niri msg --json focused-window | jq ".id")
         return $status
