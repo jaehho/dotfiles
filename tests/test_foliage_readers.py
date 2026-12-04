@@ -4,7 +4,8 @@ The Quickshell `Colors.qml` files and Easel (through the palette.conf link
 in `home/easel`) read foliage.conf by token name, one `$name = rgb(rrggbb)`
 per line. A token that is renamed, removed or written in another form,
 or a link left behind when the file moves, shows no error: the bar falls
-back to neutral grays and Easel to Everforest, one colour at a time.
+back to neutral grays and Easel to libadwaita's colours, one colour at
+a time.
 """
 
 import re
@@ -20,9 +21,11 @@ QML_READERS = sorted((ROOT / "home/hypr/.config/quickshell").glob("*/Colors.qml"
 TOKEN = re.compile(r"^\$([a-z0-9_]+)\s*=\s*rgb\(([0-9a-fA-F]{6})\)$")
 QML_USE = re.compile(r"\btokens\.([a-z0-9_]+)")
 
-# Colors::named in Easel's crates/easel-render/src/colors.rs.
+# The tokens Easel reads: those Colors::from_file picks in
+# crates/easel-render/src/colors.rs and those crates/easel-gtk/src/palette.css
+# names.
 EASEL_NAMES = {
-    "bg_dim", "bg0", "bg1", "bg2", "bg3", "fg",
+    "bg_dim", "bg0", "bg1", "bg2", "bg3", "fg", "grey2",
     "red", "orange", "yellow", "green", "blue",
 }
 
