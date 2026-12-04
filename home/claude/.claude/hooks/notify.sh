@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Claude Code notifications.
 #
-# Hook mode (stdin JSON): Stop and Notification -> notify-send, with source
-# window/tmux pane carried as hints; Notification, UserPromptSubmit and Stop
-# also go to ome's /hooks/session (post_to_ome), when its token is there.
+# Hook mode (stdin JSON): Stop, StopFailure and Notification -> notify-send,
+# with source window/tmux pane carried as hints; Notification,
+# UserPromptSubmit, Stop and StopFailure also go to ome's /hooks/session
+# (post_to_ome), when its token is there.
 # Focus mode (`notify.sh focus <window> <socket> <pane>`, run by the bar's
 # notification daemon on a click, Notifs.qml `hook`): focus that source.
 # Watch mode (`notify.sh watch ...`, started detached by hook mode): close
@@ -179,8 +180,12 @@ EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
 # ── ome: a push when a session waits on the owner (ome#21 step 4) ───────────
 # Posts this session's hook event to ome's /hooks/session, which starts a
 # waiting episode on a Notification that needs the owner, pushes once, and
-# ends it on the next UserPromptSubmit or Stop. In the background with a 2 s
-# timeout, so it never holds the hook; its answer is ignored (inform-only).
+# ends it on the next UserPromptSubmit or Stop. A StopFailure (a turn cut off
+# by a rate limit) adds its error type, and as message the error text Claude
+# Code shows (it names a usage limit's reset), for ome's "limited" state.
+# Stop's last_assistant_message is Claude's reply and is never posted.
+# In the background with a 2 s timeout, so it never holds the hook; its
+# answer is ignored (inform-only).
 # The bearer token lives outside dotfiles, in each host's
 # ~/.config/ome/session-hook.token; without it nothing is posted. The token
 # goes to curl as a header file, never on its command line.
@@ -190,14 +195,17 @@ post_to_ome() {
   token=$(<"$token_file")
   body=$(jq -c --arg host "$(uname -n)" \
     '{host: $host, session_id, hook_event_name, notification_type, title,
-      message, cwd}' <<<"$INPUT") || return 0
+      message, cwd}
+     + if .hook_event_name == "StopFailure"
+       then {error, message: .last_assistant_message} else {} end' \
+    <<<"$INPUT") || return 0
   curl -s -m 2 -o /dev/null -X POST \
     "${OME_SESSION_HOOK_URL:-https://ome.jaehho.com/hooks/session}" \
     -H @<(printf 'Authorization: Bearer %s\n' "$token") \
     -H 'Content-Type: application/json' --data-binary "$body" || true
 }
 case "$EVENT" in
-  Notification|UserPromptSubmit|Stop)
+  Notification|UserPromptSubmit|Stop|StopFailure)
     (post_to_ome &) >/dev/null 2>&1
     ;;
 esac
@@ -251,6 +259,14 @@ case "$EVENT" in
 
     TITLE="Claude finished"
     FULL_MSG=$(echo "$INPUT" | jq -r '.last_assistant_message // "Response complete."')
+    BODY=$(truncate "$FULL_MSG" 300)
+    URGENCY="normal"
+    ;;
+
+  # settings.json runs this only for rate_limit, which the title assumes.
+  StopFailure)
+    TITLE="Claude hit a limit"
+    FULL_MSG=$(echo "$INPUT" | jq -r '.last_assistant_message // "The turn ended on a rate limit."')
     BODY=$(truncate "$FULL_MSG" 300)
     URGENCY="normal"
     ;;
@@ -366,7 +382,7 @@ if recover_hypr; then
   fi
   # A finished turn in another tmux window of this kitty: flag that window
   # orange as well as toasting below, so both say it.
-  if [[ "$EVENT" == Stop ]] \
+  if [[ "$EVENT" == Stop || "$EVENT" == StopFailure ]] \
       && ring_source_window "${WINDOW_ADDR:-}" "$TMUX_TARGET" "$TMUX_SOCKET"; then
     log "bell event=$EVENT pane=$TMUX_TARGET"
   fi
