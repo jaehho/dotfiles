@@ -17,6 +17,5 @@ The managers bullet in the global `AGENTS.md` defines the role and what the sess
 - Type into a session's pane (`tmux send-keys`) only when it can't take a message, and only after reading what runs there (`tmux capture-pane -p`), so no keys land in the user's editor or shell.
 - Before a merge, check for conflicts without touching a checkout: `git merge-tree --write-tree <target> <branch>`.
 - Pass on a worker's lead as a lead, not a finding, and keep each fix a worker offers on your list until the user takes it or drops it.
-- Take what goes beyond your project, a worker's request you cannot settle included, to ome's chat with `ome-escalate '<line>'` (or `ome-escalate -`, the line on stdin). Write one line that stands on its own with the ask first: the user reads it as a push on his phone, which shows only its start.
 - When a session is renamed or another manager takes over, tell the sessions below once.
 - Before a reboot, run `~/.tmux/plugins/tmux-resurrect/scripts/save.sh` (the user's prefix C-s), which also records each pane's Claude session; afterwards, `~/.tmux/plugins/tmux-resurrect/scripts/restore.sh` (prefix C-r) rebuilds the panes and resumes their sessions.
