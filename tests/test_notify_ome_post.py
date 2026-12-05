@@ -12,6 +12,7 @@ import http.server
 import json
 import os
 import queue
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -24,6 +25,7 @@ SCRIPT = ROOT / "home/claude/.claude/hooks/notify.sh"
 TOKEN = "test-session-hook-token"
 SESSION = "6f1c2d3e-0000-4000-8000-00000000abcd"
 CWD = "/home/jaeho/projects/lab"
+OME_URL = "https://ome.jaehho.com/hooks/session"
 LIMIT_TEXT = "You've hit your weekly limit · resets Dec 6, 4am (UTC)"
 # post_to_ome runs in the background with curl's 2 s timeout.
 POST_WAIT_S = 5
@@ -86,20 +88,36 @@ class TestOmePost(unittest.TestCase):
         self.addCleanup(self.listener.server_close)
         self.addCleanup(self.listener.shutdown)
         port = self.listener.server_address[1]
+        # The stand-in curl records the URL of each POST and sends it to the
+        # local listener instead, since notify.sh's URL has no override.
+        self.urls = self.tmp / "urls"
+        curl = shlex.quote(shutil.which("curl"))
+        (stub_bin / "curl").write_text(
+            f"""#!/bin/bash
+[[ " $* " == *" POST "* ]] || exec {curl} "$@"
+args=()
+for a in "$@"; do
+  if [[ $a == http*://* ]]; then
+    printf '%s\\n' "$a" >>{shlex.quote(str(self.urls))}
+    a=http://127.0.0.1:{port}/hooks/session
+  fi
+  args+=("$a")
+done
+exec {curl} "${{args[@]}}"
+"""
+        )
+        (stub_bin / "curl").chmod(0o755)
         self.env = {
             "PATH": f"{stub_bin}:{os.environ['PATH']}",
             "HOME": str(home),
             "XDG_RUNTIME_DIR": str(self.tmp / "run"),
             "XDG_STATE_HOME": str(self.tmp / "state"),
             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent",
-            # Anything but the local listener goes to a dead proxy, so a run
-            # whose URL seam fails never posts the test token to the real ome.
+            # Anything but the local listener goes to a dead proxy, so a post
+            # that misses the stand-in curl never reaches the real ome.
             "ALL_PROXY": "http://127.0.0.1:9",
             "NO_PROXY": "127.0.0.1",
         }
-        (home / ".config/ome/session-hook-url").write_text(
-            f"http://127.0.0.1:{port}/hooks/session\n"
-        )
 
     def post_for(self, event):
         subprocess.run(
@@ -111,6 +129,7 @@ class TestOmePost(unittest.TestCase):
             timeout=30,
         )
         path, auth, body = self.listener.posts.get(timeout=POST_WAIT_S)
+        self.assertEqual(self.urls.read_text().splitlines()[-1], OME_URL)
         self.assertEqual(path, "/hooks/session")
         self.assertEqual(auth, f"Bearer {TOKEN}")
         return body
@@ -157,17 +176,11 @@ class TestOmePost(unittest.TestCase):
         self.assertEqual(body["title"], "Claude Code")
         self.assertEqual(body["message"], "Claude needs your permission to use Bash")
 
-    def test_the_environment_cannot_move_the_post(self):
-        # A project's settings env reaches hooks; the token must not follow it.
-        elsewhere = Listener()
-        thread = threading.Thread(target=elsewhere.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(elsewhere.server_close)
-        self.addCleanup(elsewhere.shutdown)
-        port = elsewhere.server_address[1]
-        self.env["OME_SESSION_HOOK_URL"] = f"http://127.0.0.1:{port}/hooks/session"
+    def test_the_old_url_variable_moves_nothing(self):
+        # OME_SESSION_HOOK_URL was the override; a project's settings env
+        # reaches hooks, so it could send the token anywhere.
+        self.env["OME_SESSION_HOOK_URL"] = "http://127.0.0.1:9/hooks/session"
         self.post_for(hook_input("Stop", stop_hook_active=False))
-        self.assertTrue(elsewhere.posts.empty())
 
 
 if __name__ == "__main__":
