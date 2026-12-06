@@ -1,9 +1,11 @@
 pragma ComponentBehavior: Bound
 
-// A sheet's own keys, as its `?` view draws them: each row's keys against
-// the gutter as keycaps, a chord's caps side by side and its alternatives
-// split by a slash, and what they do against the spine, as the keybind
-// sheet's list does (DESIGN.md, Keycaps).
+// A sheet's own keys, shown in place of its content while `?` is down to
+// them: each row's keys against the gutter as keycaps, a chord's caps
+// side by side and its alternatives split by a slash, and what they do
+// against the spine, as the keybind sheet's list does (DESIGN.md,
+// Keycaps). The sheet's key handler calls `take` first and hides its
+// content while `shown`.
 import QtQuick
 import QtQuick.Layouts
 
@@ -11,15 +13,39 @@ GridLayout {
     id: table
 
     // [{keys: [["J"], ["Ctrl", "N"]], label: "Select the next"}]: each
-    // inner list is one chord, and the chords are alternatives.
+    // inner list is one chord, and the chords are alternatives. The `?`
+    // row is added after them.
     property var rows: []
+    property bool shown: false
+    readonly property var allRows: rows.concat([
+        {
+            keys: [["?"]],
+            label: "Show or hide these keys"
+        }
+    ])
 
+    // `?` shows or hides the table, and while it shows it takes every
+    // key, q and Esc hiding it again, since what the sheet's keys act on
+    // is out of sight. A sheet whose field holds text (`typing`) gets
+    // its `?` typed instead.
+    function take(event, typing) {
+        if (event.key === Qt.Key_Question && (table.shown || !typing))
+            table.shown = !table.shown;
+        else if (!table.shown)
+            return false;
+        else if (event.key === Qt.Key_Q || event.key === Qt.Key_Escape)
+            table.shown = false;
+        event.accepted = true;
+        return true;
+    }
+
+    visible: shown
     columns: 2
     columnSpacing: Theme.space.md
     rowSpacing: Theme.space.xs
 
     Repeater {
-        model: table.rows
+        model: table.allRows
 
         Row {
             id: chords
@@ -71,7 +97,7 @@ GridLayout {
     }
 
     Repeater {
-        model: table.rows
+        model: table.allRows
 
         Line {
             required property var modelData

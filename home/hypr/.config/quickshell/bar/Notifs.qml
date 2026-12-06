@@ -134,6 +134,24 @@ Singleton {
         e.n?.dismiss();
     }
 
+    // The summary over the body, as text: the body's markup tags dropped
+    // and its entities read.
+    function copy(e) {
+        const body = e.body
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<[^>]*>/g, "")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+            .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+            .replace(/&amp;/g, "&");
+        const text = [e.summary, body].filter(part => part !== "").join("\n");
+        if (text !== "")
+            Quickshell.execDetached(["wl-copy", "--", text]);
+    }
+
     function clear() {
         for (const e of list.slice())
             e.n?.dismiss();

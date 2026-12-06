@@ -6,8 +6,8 @@ pragma ComponentBehavior: Bound
 // screen; it is an Item of its own so a harness can draw it.
 //
 // The keyboard is native, not a Hyprland submap: `keyHelp` lists the
-// keys, and `?` shows that list in place of the cards until `?`, q or
-// Esc. Super alone says `superPressed`: any Super chord closes the
+// keys, and `?` shows that list in place of the cards (KeyTable.qml).
+// Super alone says `superPressed`: any Super chord closes the
 // center before Hyprland acts on it. It takes keys while it has focus.
 //
 // Its implicitHeight is what it would like; given less, the list
@@ -22,8 +22,8 @@ Sheet {
     property bool open: false
     // gg needs two presses inside a second, as in vim.
     property real gAt: 0
-    // The key list shows in place of the cards.
-    property bool help: false
+    // `y` copied the selected notification a moment ago.
+    property bool copied: false
 
     // What Keys.onPressed does, for the `?` view; keep the two in step.
     readonly property var keyHelp: [
@@ -48,6 +48,10 @@ Sheet {
             label: "Open it and close"
         },
         {
+            keys: [["Y"]],
+            label: "Copy its text"
+        },
+        {
             keys: [["X"], ["D"], ["Delete"]],
             label: "Dismiss it"
         },
@@ -68,10 +72,6 @@ Sheet {
             label: "Press its third to ninth"
         },
         {
-            keys: [["?"]],
-            label: "Show or hide these keys"
-        },
-        {
             keys: [["Q"], ["Esc"]],
             label: "Back out, or close"
         }
@@ -84,7 +84,7 @@ Sheet {
 
     onOpenChanged: {
         if (open) {
-            help = false;
+            keyTable.shown = false;
             list.currentIndex = Notifs.count > 0 ? 0 : -1;
         }
     }
@@ -97,6 +97,20 @@ Sheet {
         Notifs.activate(card.entry, card.buttons[index].id);
     }
 
+    function copy() {
+        if (!list.currentItem)
+            return;
+        Notifs.copy(list.currentItem.entry);
+        sheet.copied = true;
+        copiedFor.restart();
+    }
+
+    Timer {
+        id: copiedFor
+        interval: 2000
+        onTriggered: sheet.copied = false
+    }
+
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R || event.key === Qt.Key_Meta) {
             sheet.superPressed();
@@ -105,15 +119,9 @@ Sheet {
         const ctrl = event.modifiers & Qt.ControlModifier;
         const last = Notifs.count - 1;
         const key = event.key;
-        if (key === Qt.Key_Question)
-            sheet.help = !sheet.help;
-        else if (sheet.help) {
-            // The cards are out of sight, so their keys do nothing here.
-            if (key === Qt.Key_Q || key === Qt.Key_Escape)
-                sheet.help = false;
-            else
-                return;
-        } else if (key === Qt.Key_Down || key === Qt.Key_J || (ctrl && key === Qt.Key_N))
+        if (keyTable.take(event, false))
+            return;
+        if (key === Qt.Key_Down || key === Qt.Key_J || (ctrl && key === Qt.Key_N))
             list.currentIndex = Math.min(last, list.currentIndex + 1);
         else if (key === Qt.Key_Up || key === Qt.Key_K || (ctrl && key === Qt.Key_P))
             list.currentIndex = Math.max(0, list.currentIndex - 1);
@@ -133,6 +141,8 @@ Sheet {
             sheet.closeRequested();
         } else if (key === Qt.Key_C && event.modifiers & Qt.ShiftModifier) {
             Notifs.clear();
+        } else if (key === Qt.Key_Y) {
+            sheet.copy();
         } else if (key === Qt.Key_X || key === Qt.Key_D || key === Qt.Key_Delete) {
             if (list.currentItem)
                 Notifs.dismiss(list.currentItem.entry);
@@ -186,8 +196,20 @@ Sheet {
                 }
             }
 
-            Item {
+            // What `y` did, in the room the header has spare.
+            Line {
                 Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                text: "Copied"
+                size: Theme.font.small
+                color: Theme.colors.green
+                opacity: sheet.copied ? 1 : 0
+
+                Behavior on opacity {
+                    Anim {
+                        speed: "fast"
+                    }
+                }
             }
 
             IconButton {
@@ -222,7 +244,7 @@ Sheet {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: contentHeight
-            visible: Notifs.count > 0 && !sheet.help
+            visible: Notifs.count > 0 && !keyTable.shown
             clip: true
             spacing: Theme.space.sm
             boundsBehavior: Flickable.StopAtBounds
@@ -281,11 +303,12 @@ Sheet {
         }
 
         KeyTable {
+            id: keyTable
+
             Layout.fillWidth: true
             Layout.leftMargin: Theme.space.xs
             Layout.topMargin: Theme.space.xs
             Layout.bottomMargin: Theme.space.xs
-            visible: sheet.help
             rows: sheet.keyHelp
         }
 
@@ -294,7 +317,7 @@ Sheet {
             Layout.fillWidth: true
             Layout.topMargin: Theme.space.xl
             Layout.bottomMargin: Theme.space.xl
-            visible: Notifs.count === 0 && !sheet.help
+            visible: Notifs.count === 0 && !keyTable.shown
             implicitHeight: empty.implicitHeight
 
             Column {
