@@ -34,10 +34,13 @@
 #   not hold every command for hyprctl's own 5 s.
 # - The kitty notification is skipped inside tmux, which drops OSC 99, so
 #   notify-send sends it instead.
-# - The notify-send toast carries the window and tmux pane it came from, in
-#   notify.sh's hints (claude-window, claude-tmux-socket, claude-tmux), so a
-#   click on it in the bar (Notifs.qml `hook`) goes to that pane, as a click
-#   on a Claude Code toast does.
+# - The notify-send toast carries the tmux pane it came from, in notify.sh's
+#   hints (claude-tmux-socket, claude-tmux), so a click on it in the bar
+#   (Notifs.qml `hook`) goes to that pane, as a click on a Claude Code toast
+#   does; notify.sh finds the window showing the pane when clicked. Only
+#   outside tmux does it carry the window that had focus when the command
+#   started (claude-window): in tmux that window can be any app, since
+#   tmux-resurrect types its restored commands into panes.
 # - The toast drops upstream's transient hint (no setting for it as of
 #   1.21.1), so the bar keeps it in its panel after the popup, as it keeps
 #   a Claude Code toast.
@@ -331,11 +334,10 @@ if set -q __done_enabled
                 end
 
                 set -l focus_hints
-                if test -n "$HYPRLAND_INSTANCE_SIGNATURE"; and test -n "$__done_initial_window_id"
-                    set -a focus_hints --hint=string:claude-window:0x$__done_initial_window_id
-                end
                 if test -n "$TMUX_PANE"
                     set -a focus_hints --hint=string:claude-tmux-socket:(string split -f1 , -- $TMUX) --hint=string:claude-tmux:$TMUX_PANE
+                else if test -n "$HYPRLAND_INSTANCE_SIGNATURE"; and test -n "$__done_initial_window_id"
+                    set -a focus_hints --hint=string:claude-window:0x$__done_initial_window_id
                 end
 
                 notify-send $focus_hints --urgency=$urgency --icon=utilities-terminal --app-name=fish --expire-time=$__done_notification_duration "$title" "$message"

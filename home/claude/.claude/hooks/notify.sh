@@ -68,6 +68,35 @@ window_alive() {
     | jq -e --arg a "$1" '.[] | select(.address == $a)' >/dev/null 2>&1
 }
 
+# Prints the address of the window, among `hyprctl clients -j` output, whose
+# process is pid or one of its ancestors (terminal-agnostic).
+window_of_pid() {
+  local clients="$1" pid="$2" addr
+  while [ "$pid" -gt 1 ] 2>/dev/null; do
+    addr=$(printf '%s' "$clients" | jq -r --argjson p "$pid" \
+      '.[] | select(.pid == $p) | .address' 2>/dev/null)
+    if [[ -n "$addr" ]]; then
+      printf '%s' "$addr"
+      return 0
+    fi
+    pid=$(awk '/^PPid:/{print $2}' "/proc/$pid/status" 2>/dev/null) || break
+  done
+  return 1
+}
+
+# Prints the address of a window that shows a tmux session: the window of one
+# of its clients. Returns 1 when no window here shows it (no client, or only
+# clients from elsewhere, such as ssh from the phone), 2 when hyprctl fails.
+session_window() {
+  local session="$1" socket="${2:-}" clients pid
+  clients=$(hyprctl clients -j 2>/dev/null) || return 2
+  while read -r pid; do
+    window_of_pid "$clients" "$pid" && return 0
+  done < <(tmux ${socket:+-S "$socket"} list-clients -t "$session" \
+    -F '#{client_pid}' 2>/dev/null)
+  return 1
+}
+
 # Prints gone, shown or hidden for a tmux pane id (%N). display-message
 # exits 0 even when its target is missing (a missing %N prints empty
 # fields; a missing session:window.pane silently means the current pane),
@@ -120,15 +149,21 @@ if [[ "${1:-}" == "focus" ]]; then
     # select-window resolves a pane id to the window holding it.
     tmux ${socket:+-S "$socket"} select-window -t "${target%.*}" 2>/dev/null || true
     tmux ${socket:+-S "$socket"} select-pane -t "$target" 2>/dev/null || true
-    # A session no client shows has no window of its own: the address hook
-    # mode recorded for it belongs to the client of another session, which
-    # tmux answered with. Open a kitty attached to the session instead.
-    read -r pane attached session < <(tmux ${socket:+-S "$socket"} \
-      display-message -t "$target" -p '#{pane_id} #{session_attached} #{session_id}' \
+    # The window comes from the pane, now, not from the toast's address: that
+    # address is whatever had focus when the toast's command started (done) or
+    # a client's window at send time, and once that window closes Hyprland can
+    # hand its address to the next window it opens. A session no window here
+    # shows gets a kitty attached to it.
+    read -r pane session < <(tmux ${socket:+-S "$socket"} \
+      display-message -t "$target" -p '#{pane_id} #{session_id}' \
       2>/dev/null) || true
-    if [[ "${pane:-}" == "${target##*.}" && "${attached:-}" == 0 ]]; then
-      setsid -f kitty -e tmux ${socket:+-S "$socket"} attach-session -t "$session" \
-        </dev/null >/dev/null 2>&1
+    if [[ "${pane:-}" == "${target##*.}" ]]; then
+      if addr=$(session_window "$session" "$socket"); then
+        hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
+      elif (( $? == 1 )); then
+        setsid -f kitty -e tmux ${socket:+-S "$socket"} attach-session -t "$session" \
+          </dev/null >/dev/null 2>&1
+      fi
       exit 0
     fi
   fi
@@ -304,23 +339,13 @@ esac
 
 # ── Resolve source window + tmux pane (for notification focus) ────────────────
 resolve_window_address() {
-  local clients pid addr
+  local clients pid
 
   clients=$(hyprctl clients -j 2>/dev/null) || return 1
 
   # tmux client PID bridges the client/server split; fall back to own PID
   pid=$(tmux display-message -p '#{client_pid}' 2>/dev/null) || pid=$$
-
-  # Walk ancestors, matching against hyprland window PIDs (terminal-agnostic)
-  while [ "$pid" -gt 1 ] 2>/dev/null; do
-    addr=$(printf '%s' "$clients" | jq -r --argjson p "$pid" \
-      '.[] | select(.pid == $p) | .address' 2>/dev/null)
-    if [[ -n "$addr" ]]; then
-      printf '%s' "$addr"
-      return 0
-    fi
-    pid=$(awk '/^PPid:/{print $2}' "/proc/$pid/status" 2>/dev/null) || break
-  done
+  window_of_pid "$clients" "$pid" && return 0
 
   # Last resort: focused window (likely correct right after a response)
   active_window
