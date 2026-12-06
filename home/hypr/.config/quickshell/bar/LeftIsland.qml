@@ -21,7 +21,11 @@ Island {
     id: leftIsland
 
     required property var bar
-    readonly property var monitor: Hyprland.monitorFor(bar.screen)
+    // Found in Hyprland.monitors, not with Hyprland.monitorFor(), which
+    // looks once: a screen can appear before Quickshell's Hyprland IPC
+    // knows its monitor (a display re-enabled by a config reload sends no
+    // monitoradded), and that island then stayed empty for good.
+    readonly property var monitor: Hyprland.monitors.values.find(m => m.name === bar.screen?.name) ?? null
     // The special workspace raised on this monitor, by full name, or "".
     property string raisedSpecial: ""
     // The x the island must stop at (Bar.qml: short of the center
