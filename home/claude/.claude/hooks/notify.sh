@@ -190,7 +190,8 @@ EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
 # ~/.config/ome/session-hook.token; without it nothing is posted. The token
 # goes to curl as a header file, never on its command line. The URL has no
 # override: a project's settings env reaches hooks, and an override there
-# would send the token wherever it pointed.
+# would send the token wherever it pointed. For the same reason curl's
+# first option is -q, so a .curlrc cannot add a URL or a proxy.
 post_to_ome() {
   local token_file="$HOME/.config/ome/session-hook.token" token body
   [[ -r "$token_file" ]] || return 0
@@ -201,7 +202,7 @@ post_to_ome() {
      + if .hook_event_name == "StopFailure"
        then {error, message: .last_assistant_message} else {} end' \
     <<<"$INPUT") || return 0
-  curl -s -m 2 -o /dev/null -X POST https://ome.jaehho.com/hooks/session \
+  curl -q -s -m 2 -o /dev/null -X POST https://ome.jaehho.com/hooks/session \
     -H @<(printf 'Authorization: Bearer %s\n' "$token") \
     -H 'Content-Type: application/json' --data-binary "$body" || true
 }
