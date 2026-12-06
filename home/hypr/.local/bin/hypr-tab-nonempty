@@ -26,7 +26,7 @@ for ws_id in "${mine[@]}"; do
     done
 done
 
-(( ${#slots[@]} <= 1 )) && exit 0
+(( ${#slots[@]} == 0 )) && exit 0
 
 # Find current position in the filtered list. An empty workspace (just closed
 # the last window) is still focused but not in slots, so pick by id order
@@ -63,4 +63,7 @@ else
     done
 fi
 
+# With binds:workspace_back_and_forth on, focusing the workspace already on
+# screen would jump to the last one, so a lone occupied workspace stays put.
+(( slots[target_idx] == current_ws )) && exit 0
 hyprctl dispatch "hl.dsp.focus({ workspace = ${slots[$target_idx]} })" >/dev/null
