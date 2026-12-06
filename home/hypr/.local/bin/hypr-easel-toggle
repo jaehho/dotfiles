@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Super+E: show or hide Easel. Focused: Easel hides to its tray icon, its
-# boards still open. Shown but not focused: bring it to the workspace on
-# screen, floating at 80% of the monitor, centred and focused. Hidden, or
-# not running: launch it, which shows the windows it hid or starts it;
-# hyprland.lua's easel-float rule floats each window that way as it maps.
+# Super+E: show or hide Easel, one window with a tab for each open board.
+# Focused: Easel hides to its tray icon, its boards still open. Shown but
+# not focused: bring it to the workspace on screen, floating at 80% of the
+# monitor, centred and focused. Hidden, or not running: launch it, which
+# shows the window it hid or starts it; hyprland.lua's easel-float rule
+# floats the window that way as it maps.
 # A board floating over the screen (Easel's overlay mode, Ctrl+Shift+O)
-# is a layer surface named after the app, and its window is hidden
+# is a layer surface named after the app, and the window is hidden
 # meanwhile: this then hides Easel, whatever has focus, and the next press
 # launches it, which floats the board again at the view it had. So two
 # presses show what the board covers and bring it back.
@@ -13,7 +14,7 @@
 
 class=dev.jaeho.Easel
 
-# The window to show: the last focused.
+# Easel's window; the last focused, for an Easel from before tabs.
 easel_window() {
     hyprctl clients -j | jq -r --arg c "$class" '
         map(select(.class == $c)) | sort_by(.focusHistoryID) | .[0].address // empty'
