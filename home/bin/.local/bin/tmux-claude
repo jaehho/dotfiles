@@ -13,7 +13,9 @@ tmux-claude restore           before resurrect restarts the apps, copies
                               /tmp
 
 A resume command also lets the session into the folder it last worked in
-(from its transcript) when that lies outside the folder it started in.
+(from its transcript) when that lies outside the folder it started in,
+repeats the launch flags that a resume does not bring back (RESUME_FLAGS),
+and starts the session in the permission mode its transcript recorded last.
 Scratch is mirrored into one folder per boot, so saves made after a reboot
 never overwrite the copy from before it, and the mirrors of all but the
 newest 3 boots are deleted.
@@ -25,7 +27,7 @@ import os
 import shlex
 import shutil
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -41,6 +43,98 @@ KEEP_MIRRORS = 3
 RSYNC_VANISHED = 24
 # The newest transcript lines that are searched for the session's folder.
 TRANSCRIPT_TAIL_BYTES = 1 << 20
+
+# How many words follow a flag: none, exactly one (whatever it looks like),
+# or words up to the next option, as Claude Code's own parser reads argv.
+NONE, ONE, MANY = "none", "one", "many"
+# The launch flags a resumed session needs again, with the words each takes:
+# those Claude Code's docs list under "Flags to pass again"
+# (code.claude.com/docs/en/sessions); the system prompt flags, which a resume
+# keeps only until the next compaction; the restricting modes, whose loss
+# would widen what the resumed session may do; and the flag that offers
+# bypassPermissions without switching to it. The model, the permission mode
+# and the prompt never come from the launch: a resume restores the model, the
+# mode comes from the transcript (last_permission_mode), and the prompt would
+# be sent again.
+RESUME_FLAGS = {
+    "--add-dir": MANY,
+    "--mcp-config": MANY,
+    "--strict-mcp-config": NONE,
+    "--plugin-dir": ONE,
+    "--plugin-url": ONE,
+    "--settings": ONE,
+    "--setting-sources": ONE,
+    "--fallback-model": ONE,
+    "--tools": MANY,
+    "--allowedTools": MANY,
+    "--allowed-tools": MANY,
+    "--disallowedTools": MANY,
+    "--disallowed-tools": MANY,
+    "--system-prompt": ONE,
+    "--system-prompt-file": ONE,
+    "--append-system-prompt": ONE,
+    "--append-system-prompt-file": ONE,
+    "--allow-dangerously-skip-permissions": NONE,
+    "--bare": NONE,
+    "--safe-mode": NONE,
+    "--restricted": NONE,
+    "--disable-slash-commands": NONE,
+}
+# The launch flags that switch a session to bypassPermissions. A resume
+# repeats them as --allow-dangerously-skip-permissions: a session that left
+# bypass keeps it in its Shift+Tab cycle, and the mode it runs in still comes
+# from the transcript.
+BYPASS_FLAGS = {"--dangerously-skip-permissions": NONE, "--permission-mode": ONE}
+BYPASS = "bypassPermissions"
+# The launch flags whose values name files Claude Code reads at start.
+# Claude Code 2.1.337 exits with an error instead of starting when the file of
+# --settings, --mcp-config or a prompt file flag is missing. A -p run skips a
+# missing --plugin-dir, but a resume is interactive and was not tried.
+FILE_FLAGS = {
+    "--settings",
+    "--mcp-config",
+    "--system-prompt-file",
+    "--append-system-prompt-file",
+    "--plugin-dir",
+}
+# The folders a reboot empties. Of them, restore copies back only SCRATCH.
+CLEARED_BY_REBOOT = Path("/tmp")
+# The modes `--permission-mode` takes in Claude Code 2.1.337, where a
+# transcript records Manual by its internal name.
+MANUAL = "manual"
+PERMISSION_MODES = {"acceptEdits", "auto", BYPASS, MANUAL, "dontAsk", "plan"}
+RECORDED_MANUAL = "default"
+# The modes that let a session do no more than Manual does.
+NO_WIDER_THAN_MANUAL = {MANUAL, "plan", "dontAsk"}
+# A session file's kind for a session in a terminal. Any other kind runs in
+# the background, where a resume with flags that configure the session exits
+# instead of attaching.
+INTERACTIVE = "interactive"
+
+
+class Flag(NamedTuple):
+    """A launch flag and its values, typed as `--name v...`, or as the one
+    word `--name=v` when joined."""
+
+    name: str
+    values: tuple[str, ...]
+    joined: bool
+
+    def words(self) -> list[str]:
+        if self.joined:
+            return [f"{self.name}={self.values[0]}"]
+        return [self.name, *self.values]
+
+
+ALLOW_BYPASS = Flag("--allow-dangerously-skip-permissions", (), joined=False)
+
+
+class Replay(NamedTuple):
+    """The launch flags a resume repeats, and what kept every one of them
+    out (empty when none did)."""
+
+    flags: list[Flag]
+    blockers: list[str]
 
 
 class Pane(NamedTuple):
@@ -88,27 +182,208 @@ def read_panes() -> dict[int, Pane]:
     return panes
 
 
-def last_cwd(
+def read_transcript_tail(
     transcript: Path, *, tail_bytes: int = TRANSCRIPT_TAIL_BYTES
-) -> str | None:
+) -> list[dict]:
+    """The entries among the transcript's last tail_bytes, newest first."""
     with transcript.open("rb") as f:
         f.seek(max(0, transcript.stat().st_size - tail_bytes))
         lines = f.read().decode(errors="replace").splitlines()
+    entries = []
     for line in reversed(lines):
         try:
-            cwd = json.loads(line).get("cwd")
-        except (json.JSONDecodeError, AttributeError):
+            entry = json.loads(line)
+        except json.JSONDecodeError:
             continue
-        if cwd:
-            return cwd
-    return None
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
 
 
-def resume_command(claude: dict, moved_to: str | None) -> str:
-    """`--add-dir` takes several folders, so it goes before another flag."""
+def last_cwd(entries: list[dict]) -> str | None:
+    return next((e["cwd"] for e in entries if e.get("cwd")), None)
+
+
+def last_permission_mode(entries: list[dict]) -> str | None:
+    """The permission mode the transcript recorded last, as
+    `--permission-mode` spells it.
+
+    A resume from the terminal restores the mode a session ended in, except
+    that one which ended in Manual or bypassPermissions starts in the mode a
+    new session would (here bypassPermissions, the settings' defaultMode), and
+    a launch flag overrides the restored mode. So the resume command passes
+    this mode rather than a launch flag's.
+    """
+    mode = next(
+        (
+            e.get("permissionMode")
+            for e in entries
+            if e.get("type") == "permission-mode"
+        ),
+        None,
+    )
+    return MANUAL if mode == RECORDED_MANUAL else mode
+
+
+def resume_mode(recorded: str | None, *, flags_lost: bool) -> str | None:
+    """The permission mode a resume passes, from the one the transcript
+    recorded last: none when Claude Code does not know that one, and at most
+    Manual when the launch flags cannot come back, as the deny rules and tool
+    limits among them are lost with the rest."""
+    if flags_lost and recorded not in NO_WIDER_THAN_MANUAL:
+        return MANUAL
+    return recorded if recorded in PERMISSION_MODES else None
+
+
+def read_launch_args(pid: int) -> list[str]:
+    """The arguments Claude was started with, after the program, split
+    exactly as they were passed."""
+    try:
+        argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]
+    except OSError:
+        return []
+    return [os.fsdecode(word) for word in argv[1:]]
+
+
+def is_option(word: str) -> bool:
+    return len(word) > 1 and word.startswith("-")
+
+
+def select_resume_flags(launch_args: list[str]) -> list[Flag]:
+    """The flags among launch_args that RESUME_FLAGS names, with
+    ALLOW_BYPASS for a flag that switched to bypass. The words of any other
+    option are skipped with it, and the prompt never counts."""
+    flags = []
+    i = 0
+    while i < len(launch_args):
+        word = launch_args[i]
+        i += 1
+        if word == "--":
+            break
+        if not is_option(word):
+            continue
+        name, joined, joined_value = word.partition("=")
+        takes = RESUME_FLAGS.get(name) or BYPASS_FLAGS.get(name)
+        start = i
+        if not joined:
+            if takes in (ONE, MANY) and i < len(launch_args):
+                i += 1
+            while takes in (MANY, None) and i < len(launch_args):
+                if is_option(launch_args[i]):
+                    break
+                i += 1
+        values = (joined_value,) if joined else tuple(launch_args[start:i])
+        if name in BYPASS_FLAGS:
+            if name == "--permission-mode" and values != (BYPASS,):
+                continue
+            flag = ALLOW_BYPASS
+        elif takes is None:
+            continue
+        else:
+            flag = Flag(name, values, joined=bool(joined))
+        if flag not in flags:
+            flags.append(flag)
+    return flags
+
+
+def is_inline(flag_name: str, value: str) -> bool:
+    """Whether a value of a FILE_FLAGS flag is given inline rather than as a
+    path, as Claude Code 2.1.337 tells them apart."""
+    if flag_name == "--settings":
+        stripped = value.strip()
+        return stripped.startswith("{") and stripped.endswith("}")
+    if flag_name == "--mcp-config":
+        try:
+            json.loads(value)
+        except json.JSONDecodeError:
+            return False
+        return True
+    return False
+
+
+def startup_files(flag: Flag) -> list[str]:
+    """The values of flag that name a file Claude Code reads at start."""
+    if flag.name not in FILE_FLAGS:
+        return []
+    return [value for value in flag.values if not is_inline(flag.name, value)]
+
+
+def make_paths_absolute(flag: Flag, launch_dir: Path) -> Flag:
+    """flag with each value that names a file or folder made absolute against
+    launch_dir, the folder Claude started in, so that it names the same one
+    from wherever the pane comes back."""
+    paths = flag.values if flag.name == "--add-dir" else startup_files(flag)
+    values = tuple(str(launch_dir / v) if v in paths else v for v in flag.values)
+    return flag._replace(values=values)
+
+
+def survives_restore(path: str, *, scratch: Path = SCRATCH) -> bool:
+    """Whether a file there now will still be there when a restore after a
+    reboot starts the session."""
+    where = Path(path)
+    return where.exists() and (
+        not where.is_relative_to(CLEARED_BY_REBOOT) or where.is_relative_to(scratch)
+    )
+
+
+def can_type(word: str) -> bool:
+    """Whether word comes back intact from a resurrect save, one
+    tab-separated line, typed into fish, where a backslash inside single
+    quotes is an escape."""
+    return word.isprintable() and "\\" not in word
+
+
+def replay_flags(
+    launch_args: list[str],
+    *,
+    launch_dir: Path,
+    survives: Callable[[str], bool] = survives_restore,
+) -> Replay:
+    """The launch flags a resume repeats, or none of them when one cannot
+    come back: a word that cannot be typed back, or a file that may be gone
+    when the session restarts, which would stop it from starting. Dropping
+    only that flag could keep a grant (bypass, --add-dir) while losing the
+    restriction beside it."""
+    flags = [
+        make_paths_absolute(flag, launch_dir)
+        for flag in select_resume_flags(launch_args)
+    ]
+    blockers = [
+        f"{flag.name} cannot be typed back"
+        for flag in flags
+        if not all(can_type(word) for word in flag.words())
+    ]
+    blockers += [
+        f"{flag.name} {path!r} may be gone at restore"
+        for flag in flags
+        for path in startup_files(flag)
+        if not survives(path)
+    ]
+    return Replay([] if blockers else flags, blockers)
+
+
+def resume_command(
+    claude: dict, moved_to: str | None, launch_flags: list[Flag], mode: str | None
+) -> str:
+    """`--add-dir` takes several folders, so it goes before another flag.
+    The mode follows the launch flags and the folder the session moved to,
+    which the next save reads back as launch flags, and bypassPermissions
+    takes the place of ALLOW_BYPASS, which the next save makes of it, so
+    that every save writes the same command."""
     args = ["claude"]
-    if moved_to and not Path(moved_to).is_relative_to(claude["cwd"]):
+    for flag in launch_flags:
+        if not (mode == BYPASS and flag == ALLOW_BYPASS):
+            args += flag.words()
+    allowed = [Path(claude["cwd"])] + [
+        Path(folder)
+        for flag in launch_flags
+        if flag.name == "--add-dir"
+        for folder in flag.values
+    ]
+    if moved_to and not any(Path(moved_to).is_relative_to(a) for a in allowed):
         args += ["--add-dir", moved_to]
+    if mode:
+        args += ["--permission-mode", mode]
     args += ["--resume", claude["sessionId"]]
     if claude.get("nameSource") == "user":
         args += ["--name", claude["name"]]
@@ -118,7 +393,10 @@ def resume_command(claude: dict, moved_to: str | None) -> str:
 def resume_commands(panes: dict[int, Pane], sessions: list[dict]) -> dict[Pane, str]:
     """The resume command for each pane that runs a Claude session. A
     background session (no pane of its own, such as one opened from the
-    agent view) takes the first pane of the window named after it."""
+    agent view) takes the first pane of the window named after it, and a
+    bare resume: Claude Code's docs say not to repeat launch flags for a
+    running background session, which keeps its own, and a resume with flags
+    that configure it exits instead of attaching."""
     firsts = [p for p in panes.values() if p.index == "1"]
     commands = {}
     for claude in sessions:
@@ -126,15 +404,34 @@ def resume_commands(panes: dict[int, Pane], sessions: list[dict]) -> dict[Pane, 
         while pid > 1 and pid not in panes:
             pid = parent(pid)
         named = (p for p in firsts if p.window_name == claude.get("name"))
-        pane = panes.get(pid) or next(named, None)
+        own_pane = panes.get(pid)
+        pane = own_pane or next(named, None)
         if pane is None:
             print(
                 f"no pane for Claude session {claude.get('name')} {claude['sessionId']}"
             )
             continue
+        if own_pane is None or claude.get("kind", INTERACTIVE) != INTERACTIVE:
+            commands[pane] = shlex.join(["claude", "--resume", claude["sessionId"]])
+            continue
         transcript = next(TRANSCRIPTS.glob(f"*/{claude['sessionId']}.jsonl"), None)
-        moved_to = last_cwd(transcript) if transcript else None
-        commands[pane] = resume_command(claude, moved_to)
+        entries = read_transcript_tail(transcript) if transcript else []
+        replay = replay_flags(
+            read_launch_args(int(claude["pid"])), launch_dir=Path(claude["cwd"])
+        )
+        recorded = last_permission_mode(entries)
+        mode = resume_mode(recorded, flags_lost=bool(replay.blockers))
+        if replay.blockers:
+            print(
+                f"Claude session {claude.get('name')} resumes in {mode} mode without"
+                f" its launch flags: {'; '.join(replay.blockers)}"
+            )
+        elif recorded is not None and mode is None:
+            print(
+                f"Claude session {claude.get('name')} recorded the unknown permission"
+                f" mode {recorded!r}; its resume picks one"
+            )
+        commands[pane] = resume_command(claude, last_cwd(entries), replay.flags, mode)
     return commands
 
 
