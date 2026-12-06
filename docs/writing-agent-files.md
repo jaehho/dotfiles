@@ -20,7 +20,7 @@ These are working rules we derived from the sources below.
   - A skill: in every harness, when the agent judges that a task matches the skill's description.
   - A test or linter: each time it runs. A hook: each time Claude Code fires it.
 - Keep a rule at its scope. Preferences for every project go in the global file. Facts about one project go in that project. A method that applies to several projects is a skill.
-- A rule earns a place only if a transcript shows an agent needed it or it guards against something irreversible. Keep facts an agent cannot infer and the user's stated environment and decisions. Do not add taste or format preferences framed as improvements, restatements of default behavior, or rules another file owns. Before adding a rule, look for one to merge it into or remove.
+- A rule earns a place only if a transcript shows an agent needed it or it guards against something irreversible. Keep facts an agent cannot infer and the user's stated environment and decisions. Do not add taste or format preferences framed as improvements, restatements of default behavior, or rules another file owns. Before adding a rule, name the session where an agent needed it (or the irreversible step it guards), and look for one to merge it into or remove.
 - A commit that adds or changes a rule says why in its body: the project, date and mistake that prompted it, and the user's words that asked for it, quoted. One rule per commit, so each carries its own evidence.
 
 ## Agent files (`AGENTS.md`)
