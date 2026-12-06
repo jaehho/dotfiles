@@ -2,11 +2,18 @@
 # hypridle condition_cmd for the idle-suspend listener. Exit 0 allows
 # `systemctl suspend`; non-zero defers it.
 #
-# Three things defer it:
+# Four things defer it:
 #
 # - stay awake (hypr-idle-toggle's hypr-lid-inhibit inhibitor, as logind
 #   lists it): stay awake blocks suspend and nothing else, so the screen
 #   still dims and turns off.
+# - the charger: a Mains supply online, here ADP1 (issue #111). Only
+#   Mains, as battery-log reads it, and not systemd-ac-power: that counts
+#   the USB-C ucsi nodes, which once reported online=1 with no charger in
+#   (2026-08-27), and calls a machine with no supply online "on AC". The
+#   gate this replaces went stale when the charger came out; hypridle's
+#   condition_retry now asks again every minute, so a pulled charger
+#   lets an idle machine sleep within one.
 # - steno recording a meeting you started by hand, or finishing the notes
 #   of any meeting, lid open or not. A room meeting has no call app and
 #   often no typing, so nothing else marks the machine as in use. A call
@@ -28,6 +35,12 @@ if systemd-inhibit --list --no-legend --no-pager 2>/dev/null |
     awk '$1 == "hypr-lid-inhibit" { held = 1 } END { exit !held }'; then
     exit 1
 fi
+
+for supply in "${POWER_SUPPLY_DIR:-/sys/class/power_supply}"/*; do
+    if [[ $(<"$supply/type") == Mains && $(<"$supply/online") == 1 ]]; then
+        exit 1
+    fi
+done 2>/dev/null
 
 if bar=$(timeout 5 steno bar --once 2>/dev/null) &&
     jq -e '.class == "finalizing" or (.class == "recording" and .manual == true)' \

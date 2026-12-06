@@ -921,6 +921,8 @@ latching `online=1`), and a correct "on mains" that went stale when the charger
 came out (09-12). To keep the machine awake for a long job, use
 `systemd-inhibit --what=idle <cmd>`.
 
+**Superseded 2026-12-06 by #111:** a charger gate is back in `hypr-suspend-ok`. hypridle's `condition_retry` now answers the third failure, and reading only the Mains supply (ADP1) answers the second.
+
 **Backstop:** UPower hibernates at 5%
 (`system/upower/UPower.conf.d/70-hibernate-earlier.conf`, installed as a real file
 because upower runs `ProtectHome`). Stock is 2%, about 8 min at ~10 W. The same

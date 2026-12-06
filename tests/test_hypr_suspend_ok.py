@@ -54,6 +54,8 @@ class TestGate(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         (self.tmp / "home").mkdir()  # no Claude sessions
+        self.supplies = self.tmp / "power_supply"
+        self.supplies.mkdir()  # no charger, so the machine's own is not read
         # Only what the script calls, so a real steno is never found.
         for tool in ("jq", "timeout", "cat"):
             found = shutil.which(tool)
@@ -66,8 +68,18 @@ class TestGate(unittest.TestCase):
         path.write_text(f"#!/bin/sh\n{body}\n")
         path.chmod(0o755)
 
+    def fake_supply(self, name, kind, online):
+        supply = self.supplies / name
+        supply.mkdir()
+        (supply / "type").write_text(kind + "\n")
+        (supply / "online").write_text(f"{online}\n")
+
     def gate(self):
-        env = {"PATH": str(self.bin), "HOME": str(self.tmp / "home")}
+        env = {
+            "PATH": str(self.bin),
+            "HOME": str(self.tmp / "home"),
+            "POWER_SUPPLY_DIR": str(self.supplies),
+        }
         return subprocess.run(
             ["/bin/bash", str(SCRIPT)], env=env, timeout=30,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -93,6 +105,20 @@ class TestGate(unittest.TestCase):
         )
         path.chmod(0o755)
         self.assertEqual(self.gate(), DEFER)
+
+    def test_the_charger_defers(self):
+        self.fake_supply("ADP1", "Mains", 1)
+        self.assertEqual(self.gate(), DEFER)
+
+    def test_a_pulled_charger_allows(self):
+        self.fake_supply("ADP1", "Mains", 0)
+        self.assertEqual(self.gate(), ALLOW)
+
+    def test_a_usb_c_node_online_without_the_charger_allows(self):
+        # The ucsi nodes once read online=1 with no charger in (2026-08-27).
+        self.fake_supply("ADP1", "Mains", 0)
+        self.fake_supply("ucsi-source-psy-USBC000:001", "USB", 1)
+        self.assertEqual(self.gate(), ALLOW)
 
     def test_no_steno_allows(self):
         self.assertEqual(self.gate(), ALLOW)
