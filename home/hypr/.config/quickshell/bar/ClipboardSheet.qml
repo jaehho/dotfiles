@@ -9,7 +9,8 @@ pragma ComponentBehavior: Bound
 // Ctrl+p or Shift+Tab back, Page Down and Page Up a page. Enter copies
 // the entry back to the clipboard and closes; Shift+Delete removes it
 // from the history; Esc closes, and Super alone says `superPressed`, so a
-// Super chord closes the sheet before Hyprland acts on it.
+// Super chord closes the sheet before Hyprland acts on it. `?` in the
+// empty field lists the keys in place of the entries (KeyTable.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -43,6 +44,35 @@ Sheet {
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR")
     // The field has the keyboard.
     readonly property bool typing: input.activeFocus
+
+    // What the field's Keys.onPressed does, for the `?` view; keep the
+    // two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["↓"], ["Tab"], ["Ctrl", "N"]],
+            label: "Select the next"
+        },
+        {
+            keys: [["↑"], ["Shift", "Tab"], ["Ctrl", "P"]],
+            label: "Select the previous"
+        },
+        {
+            keys: [["PgDn"], ["PgUp"]],
+            label: "A page down or up"
+        },
+        {
+            keys: [["Enter"]],
+            label: "Copy it and close"
+        },
+        {
+            keys: [["Shift", "Delete"]],
+            label: "Remove it from the history"
+        },
+        {
+            keys: [["Esc"]],
+            label: "Close"
+        }
+    ]
 
     signal closeRequested
     signal superPressed
@@ -103,6 +133,7 @@ Sheet {
         if (!open)
             return;
         input.text = "";
+        keyTable.shown = false;
         sheet.current = 0;
         lister.running = false;
         lister.running = true;
@@ -226,6 +257,8 @@ Sheet {
                         sheet.superPressed();
                         return;
                     }
+                    if (keyTable.take(event, input.text !== ""))
+                        return;
                     if (key === Qt.Key_Escape)
                         sheet.closeRequested();
                     else if (key === Qt.Key_Return || key === Qt.Key_Enter)
@@ -277,7 +310,7 @@ Sheet {
             width: parent.width
             height: sheet.rows * (sheet.rowHeight + 2)
             spacing: Theme.space.sm
-            visible: sheet.shown.length > 0
+            visible: sheet.shown.length > 0 && !keyTable.shown
 
             ListView {
                 id: list
@@ -364,17 +397,26 @@ Sheet {
         }
 
         Line {
-            visible: sheet.shown.length === 0
+            visible: sheet.shown.length === 0 && !keyTable.shown
             x: Theme.space.md
             text: sheet.entries.length === 0 ? "The clipboard history is empty." : "Nothing matches."
             color: Theme.colors.grey2
+        }
+
+        KeyTable {
+            id: keyTable
+
+            x: Theme.space.xs
+            width: parent.width - Theme.space.xs * 2
+            rows: sheet.keyHelp
+            field: true
         }
 
         Line {
             x: Theme.space.md
             size: Theme.font.small
             color: Theme.colors.grey2
-            text: "Enter copies  ·  Shift+Delete removes  ·  Esc closes"
+            text: "Enter copies  ·  Shift+Delete removes  ·  Esc closes  ·  ? lists the keys"
         }
     }
 }

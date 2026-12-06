@@ -18,6 +18,8 @@ pragma ComponentBehavior: Bound
 // or Ctrl+1, 2, 3 switch views. Enter launches and closes, Esc closes,
 // and Super alone says `superPressed`, so a Super chord closes the
 // launcher before Hyprland acts on it. A click on an app launches it.
+// `?` in the empty field lists the keys in place of the apps
+// (KeyTable.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -92,6 +94,43 @@ Sheet {
     // The field has the keyboard.
     readonly property bool typing: input.activeFocus
 
+    // What the field's Keys.onPressed does, for the `?` view; keep the
+    // two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["↓"], ["Tab"], ["Ctrl", "N"]],
+            label: "Select the next"
+        },
+        {
+            keys: [["↑"], ["Shift", "Tab"], ["Ctrl", "P"]],
+            label: "Select the previous"
+        },
+        {
+            keys: [["←"], ["→"]],
+            label: "Along the row, in the grid"
+        },
+        {
+            keys: [["PgDn"], ["PgUp"]],
+            label: "A page down or up"
+        },
+        {
+            keys: [["Enter"]],
+            label: "Launch it and close"
+        },
+        {
+            keys: [["Ctrl", "Tab"], ["Ctrl", "Shift", "Tab"]],
+            label: "Next or previous view"
+        },
+        {
+            keys: [["Ctrl", "1–3"]],
+            label: "List, grid or categories"
+        },
+        {
+            keys: [["Esc"]],
+            label: "Close"
+        }
+    ]
+
     signal closeRequested
     signal superPressed
 
@@ -137,6 +176,7 @@ Sheet {
         if (!open)
             return;
         input.text = "";
+        keyTable.shown = false;
         sheet.reset();
         input.forceActiveFocus();
     }
@@ -199,6 +239,8 @@ Sheet {
                         sheet.superPressed();
                         return;
                     }
+                    if (keyTable.take(event, input.text !== ""))
+                        return;
                     if (ctrl && key === Qt.Key_Tab)
                         sheet.cycle(1);
                     else if (ctrl && key === Qt.Key_Backtab)
@@ -271,7 +313,7 @@ Sheet {
 
         Item {
             width: parent.width
-            height: sheet.shown.length > 0 ? Math.min(sheet.view === "grid" ? Math.ceil(sheet.shown.length / sheet.columns) * sheet.cellHeight : sheet.view === "categories" ? sorted.contentHeight : sheet.shown.length * (sheet.rowHeight + 2), sheet.rows * (sheet.rowHeight + 2)) : 0
+            height: sheet.shown.length > 0 && !keyTable.shown ? Math.min(sheet.view === "grid" ? Math.ceil(sheet.shown.length / sheet.columns) * sheet.cellHeight : sheet.view === "categories" ? sorted.contentHeight : sheet.shown.length * (sheet.rowHeight + 2), sheet.rows * (sheet.rowHeight + 2)) : 0
             visible: height > 0
 
             ListView {
@@ -368,10 +410,19 @@ Sheet {
         }
 
         Line {
-            visible: sheet.shown.length === 0
+            visible: sheet.shown.length === 0 && !keyTable.shown
             x: Theme.space.md
             text: "No app matches."
             color: Theme.colors.grey2
+        }
+
+        KeyTable {
+            id: keyTable
+
+            x: Theme.space.xs
+            width: parent.width - Theme.space.xs * 2
+            rows: sheet.keyHelp
+            field: true
         }
     }
 

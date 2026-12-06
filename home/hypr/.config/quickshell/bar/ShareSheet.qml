@@ -9,7 +9,8 @@ pragma ComponentBehavior: Bound
 //
 // j/k or the arrows move, 1 to 9 pick, Enter or Space does it, Esc,
 // q or Backspace go back a page, then close, and Super alone says
-// `superPressed`, so a Super chord closes the sheet first.
+// `superPressed`, so a Super chord closes the sheet first. `?` lists the
+// keys in place of the page (KeyTable.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -60,6 +61,30 @@ Sheet {
     readonly property string qrPath: Quickshell.env("XDG_RUNTIME_DIR") + "/bar-share-qr.png"
     // The sheet has the keyboard.
     readonly property bool typing: keys.activeFocus
+
+    // What Keys.onPressed does, for the `?` view; keep the two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["J"], ["↓"], ["Tab"]],
+            label: "Select the next"
+        },
+        {
+            keys: [["K"], ["↑"], ["Shift", "Tab"]],
+            label: "Select the previous"
+        },
+        {
+            keys: [["Enter"], ["Space"]],
+            label: "Do it"
+        },
+        {
+            keys: [["1–9"]],
+            label: "Do that row"
+        },
+        {
+            keys: [["Q"], ["Esc"], ["Backspace"]],
+            label: "Back a page, or close"
+        }
+    ]
 
     signal closeRequested
     signal superPressed
@@ -118,6 +143,7 @@ Sheet {
             return;
         sheet.page = "main";
         sheet.current = 0;
+        keyTable.shown = false;
         sheet.targetsRead = false;
         lister.running = false;
         lister.running = true;
@@ -179,6 +205,8 @@ printf '%s' "$t" | qrencode -t PNG -s 8 -m 2 --foreground=${String(Theme.colors.
                 sheet.superPressed();
                 return;
             }
+            if (keyTable.take(event, false))
+                return;
             if (key === Qt.Key_Escape || key === Qt.Key_Q || key === Qt.Key_Backspace)
                 sheet.back();
             else if (key === Qt.Key_Down || key === Qt.Key_J || key === Qt.Key_Tab)
@@ -238,6 +266,7 @@ printf '%s' "$t" | qrencode -t PNG -s 8 -m 2 --foreground=${String(Theme.colors.
 
                 width: column.width
                 height: 36
+                visible: !keyTable.shown
 
                 StateLayer {
                     radius: Theme.radius.pill
@@ -286,7 +315,7 @@ printf '%s' "$t" | qrencode -t PNG -s 8 -m 2 --foreground=${String(Theme.colors.
         }
 
         Line {
-            visible: sheet.page === "to" && sheet.targetsRead && sheet.targets.length === 0
+            visible: sheet.page === "to" && sheet.targetsRead && sheet.targets.length === 0 && !keyTable.shown
             x: Theme.space.md
             text: "No Taildrop device is online."
             color: Theme.colors.grey2
@@ -294,7 +323,7 @@ printf '%s' "$t" | qrencode -t PNG -s 8 -m 2 --foreground=${String(Theme.colors.
 
         // The QR page: the code on a card, or why there is none.
         Rectangle {
-            visible: sheet.page === "qr"
+            visible: sheet.page === "qr" && !keyTable.shown
             width: column.width
             height: 296
             radius: Theme.radius.surface
@@ -322,11 +351,19 @@ printf '%s' "$t" | qrencode -t PNG -s 8 -m 2 --foreground=${String(Theme.colors.
             }
         }
 
+        KeyTable {
+            id: keyTable
+
+            x: Theme.space.xs
+            width: parent.width - Theme.space.xs * 2
+            rows: sheet.keyHelp
+        }
+
         Line {
             x: Theme.space.md
             size: Theme.font.small
             color: Theme.colors.grey2
-            text: sheet.page === "qr" ? "Scan it with the phone's camera  ·  Esc goes back" : "Enter does it  ·  1–9 pick  ·  Esc " + (sheet.page === "main" ? "closes" : "goes back")
+            text: (sheet.page === "qr" ? "Scan it with the phone's camera  ·  Esc goes back" : "Enter does it  ·  1–9 pick  ·  Esc " + (sheet.page === "main" ? "closes" : "goes back")) + "  ·  ? lists the keys"
         }
     }
 }

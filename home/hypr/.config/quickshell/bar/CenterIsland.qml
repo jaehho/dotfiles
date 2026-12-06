@@ -6,7 +6,8 @@
 // clicked stays under the pointer.
 //
 // While open the island holds the keyboard: Esc closes, Space plays or
-// pauses, h and l (or the arrows) step through months.
+// pauses, h and l (or the arrows) step through months, and `?` lists
+// these keys in place of the body (KeyTable.qml).
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -33,6 +34,26 @@ Item {
     signal closeRequested
 
     readonly property bool hasTrack: player !== null && player.trackTitle !== ""
+
+    // What Keys.onPressed does, for the `?` view; keep the two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["Space"]],
+            label: "Play or pause"
+        },
+        {
+            keys: [["H"], ["←"]],
+            label: "The month before"
+        },
+        {
+            keys: [["L"], ["→"]],
+            label: "The month after"
+        },
+        {
+            keys: [["Esc"]],
+            label: "Close"
+        }
+    ]
     readonly property int restHeight: 26
     readonly property int restWidth: header.width + 12
     readonly property int openWidth: Math.max(restWidth, hasTrack ? 600 : month.implicitWidth + 64)
@@ -66,6 +87,7 @@ Item {
 
     onOpenChanged: if (open) {
         month.offset = 0;
+        keyTable.shown = false;
         island.forceActiveFocus();
     }
 
@@ -91,7 +113,7 @@ Item {
     }
 
     Keys.onPressed: event => {
-        if (!island.open)
+        if (!island.open || keyTable.take(event, false))
             return;
         switch (event.key) {
         case Qt.Key_Escape:
@@ -198,7 +220,7 @@ Item {
             y: island.restHeight + 10
             width: island.openWidth - 32
             // A four-week month is shorter than the media column.
-            height: Math.max(month.implicitHeight, mediaCard.item?.implicitHeight ?? 0)
+            height: keyTable.shown ? keyTable.implicitHeight : Math.max(month.implicitHeight, mediaCard.item?.implicitHeight ?? 0)
             opacity: island.open ? 1 : 0
             visible: opacity > 0
             enabled: island.open
@@ -210,9 +232,18 @@ Item {
                 }
             }
 
+            KeyTable {
+                id: keyTable
+
+                x: (body.width - width) / 2
+                width: Math.min(implicitWidth, body.width)
+                rows: island.keyHelp
+            }
+
             Loader {
                 id: mediaCard
                 active: island.hasTrack
+                visible: !keyTable.shown
                 width: body.width - month.width - 28
 
                 sourceComponent: MediaCard {
@@ -224,6 +255,7 @@ Item {
 
             MonthGrid {
                 id: month
+                visible: !keyTable.shown
                 x: island.hasTrack ? body.width - width : (body.width - width) / 2
                 colors: island.colors
                 today: island.now

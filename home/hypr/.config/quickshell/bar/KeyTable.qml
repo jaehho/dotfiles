@@ -1,11 +1,11 @@
 pragma ComponentBehavior: Bound
 
-// A sheet's own keys, shown in place of its content while `?` is down to
-// them: each row's keys against the gutter as keycaps, a chord's caps
-// side by side and its alternatives split by a slash, and what they do
-// against the spine, as the keybind sheet's list does (DESIGN.md,
-// Keycaps). The sheet's key handler calls `take` first and hides its
-// content while `shown`.
+// A sheet's own keys, shown on `?` in place of its content: each row's
+// keys against the gutter as keycaps, a chord's caps side by side and
+// its alternatives split by a slash, and what they do against the
+// spine, as the keybind sheet's list does (DESIGN.md, Key table). The
+// sheet's key handler calls `take` first and hides its content while
+// `shown`.
 import QtQuick
 import QtQuick.Layouts
 
@@ -17,10 +17,13 @@ GridLayout {
     // row is added after them.
     property var rows: []
     property bool shown: false
+    // The sheet has a search field, which takes `?` as text once it
+    // holds some (`take`'s `typing`).
+    property bool field: false
     readonly property var allRows: rows.concat([
         {
             keys: [["?"]],
-            label: "Show or hide these keys"
+            label: table.field ? "Show or hide these keys (field empty)" : "Show or hide these keys"
         }
     ])
 

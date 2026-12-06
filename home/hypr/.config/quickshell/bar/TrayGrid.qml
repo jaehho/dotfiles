@@ -14,7 +14,8 @@
 // first key. Each app also has a hint letter (Hints.js): type it to
 // bring the app up, Shift and it to open its menu. The letters work
 // unseen; f shows them on the apps and hides them again, as does Esc.
-// A grid opened by hover has no keyboard, so it takes no keys.
+// `?` lists the keys in place of the apps (KeyTable.qml). A grid opened
+// by hover has no keyboard, so it takes no keys.
 import QtQuick
 import Quickshell.Services.SystemTray
 import "Hints.js" as Hints
@@ -42,7 +43,55 @@ Item {
     readonly property real cellWidth: (width - tiles.spacing * (columns - 1)) / columns
     readonly property int cellHeight: 68
 
-    implicitHeight: tiles.implicitHeight
+    implicitHeight: keyTable.shown ? keyTable.y * 2 + keyTable.implicitHeight : tiles.implicitHeight
+
+    // What Keys.onPressed does, for the `?` view; keep the two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["H"], ["J"], ["K"], ["L"]],
+            label: "Left, down, up, right"
+        },
+        {
+            keys: [["←"], ["↓"], ["↑"], ["→"]],
+            label: "The same"
+        },
+        {
+            keys: [["Tab"], ["Shift", "Tab"]],
+            label: "Next or previous"
+        },
+        {
+            keys: [["Enter"], ["Space"]],
+            label: "Bring the app up"
+        },
+        {
+            keys: [["Shift", "Enter"]],
+            label: "Open its menu"
+        },
+        {
+            keys: [["Letter"]],
+            label: "Bring that app up"
+        },
+        {
+            keys: [["Shift", "Letter"]],
+            label: "Open that app's menu"
+        },
+        {
+            keys: [["F"]],
+            label: "Show or hide the hints"
+        },
+        {
+            keys: [["Backspace"]],
+            label: "Undo a hint letter"
+        },
+        {
+            keys: [["Esc"]],
+            label: "Drop the hints, or close"
+        },
+        {
+            keys: [["Q"]],
+            label: "Close"
+        }
+    ]
 
     // Left and right stay in the row; down from past the end of a
     // shorter last row lands on its last app.
@@ -72,6 +121,7 @@ Item {
     onOpenChanged: {
         typed = "";
         hintsShown = false;
+        keyTable.shown = false;
         chosen = null;
         keyboard = open && (bar?.trayKeys ?? false);
         if (open)
@@ -100,6 +150,8 @@ Item {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return;
         if (!grid.hinting && event.key !== Qt.Key_Escape)
+            return;
+        if (keyTable.take(event, false))
             return;
         const shift = event.modifiers & Qt.ShiftModifier;
         switch (event.key) {
@@ -163,10 +215,20 @@ Item {
         event.accepted = true;
     }
 
+    KeyTable {
+        id: keyTable
+
+        x: Theme.space.xs
+        y: Theme.space.xs
+        width: parent.width - Theme.space.xs * 2
+        rows: grid.keyHelp
+    }
+
     Grid {
         id: tiles
         columns: grid.columns
         spacing: Theme.space.xs
+        visible: !keyTable.shown
 
         Repeater {
             id: cells

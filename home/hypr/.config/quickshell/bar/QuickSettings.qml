@@ -8,7 +8,8 @@
 // Every control also has a hint letter while the sheet holds the
 // keyboard (Hints.js): type it to press the control, or to focus a
 // slider, which h and l then step. The letters work unseen; f shows
-// them in the controls' corners and hides them again, as does Esc.
+// them in the controls' corners and hides them again, as does Esc. `?`
+// lists the keys in place of the page (KeyTable.qml).
 //
 // The toggles, what the sheet opens and the session row come from
 // hypr-settings-menu's table (`--json`), read at start and on each open;
@@ -47,11 +48,62 @@ FocusScope {
     property bool hintsShown: false
 
     readonly property Item current: page === "wifi" ? wifiPage : page === "bluetooth" ? bluetoothPage : page === "sound" ? soundPage : mainPage
+    // The page on view: none while the key list is. Its controls stay
+    // enabled, so the keyboard focus stays where it was.
+    readonly property string showing: keyTable.shown ? "" : page
+
+    // What Keys.onPressed does, for the `?` view; keep the two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["J"], ["↓"]],
+            label: "Down"
+        },
+        {
+            keys: [["K"], ["↑"]],
+            label: "Up"
+        },
+        {
+            keys: [["H"], ["←"]],
+            label: "Left, or a focused slider down"
+        },
+        {
+            keys: [["L"], ["→"]],
+            label: "Right, or a focused slider up"
+        },
+        {
+            keys: [["Tab"], ["Shift", "Tab"]],
+            label: "Next or previous, in reading order"
+        },
+        {
+            keys: [["Enter"], ["Space"]],
+            label: "Press it"
+        },
+        {
+            keys: [["Letter"]],
+            label: "Press the control with that hint"
+        },
+        {
+            keys: [["F"]],
+            label: "Show or hide the hints"
+        },
+        {
+            keys: [["Backspace"]],
+            label: "Undo a hint letter"
+        },
+        {
+            keys: [["Esc"]],
+            label: "Drop the hints, back out, or close"
+        },
+        {
+            keys: [["Q"]],
+            label: "Back out of a page, or close"
+        }
+    ]
 
     signal pageRequested(string page)
     signal closeRequested
 
-    implicitHeight: current.implicitHeight
+    implicitHeight: keyTable.shown ? keyTable.y + keyTable.implicitHeight + Theme.space.sm : current.implicitHeight
 
     function stateOf(entry) {
         const held = sheet.pending[entry.id];
@@ -326,6 +378,7 @@ FocusScope {
     onOpenChanged: {
         sheet.clearHints();
         sheet.hintsShown = false;
+        keyTable.shown = false;
         if (open) {
             sheet.keyboard = sheet.keys;
             sheet.read();
@@ -366,6 +419,8 @@ FocusScope {
 
     Keys.onPressed: event => {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return;
+        if (keyTable.take(event, false))
             return;
         const here = sheet.focused();
         switch (event.key) {
@@ -460,11 +515,20 @@ FocusScope {
         onTriggered: sheet.read()
     }
 
+    KeyTable {
+        id: keyTable
+
+        x: Theme.space.xs
+        y: Theme.space.sm
+        width: parent.width - Theme.space.xs * 2
+        rows: sheet.keyHelp
+    }
+
     QuickMain {
         id: mainPage
         sheet: sheet
         width: parent.width
-        opacity: sheet.page === "main" ? 1 : 0
+        opacity: sheet.showing === "main" ? 1 : 0
         visible: opacity > 0
         enabled: sheet.page === "main"
 
@@ -480,7 +544,7 @@ FocusScope {
         sheet: sheet
         width: parent.width
         shown: sheet.open && sheet.page === "wifi"
-        opacity: sheet.page === "wifi" ? 1 : 0
+        opacity: sheet.showing === "wifi" ? 1 : 0
         visible: opacity > 0
         enabled: sheet.page === "wifi"
 
@@ -496,7 +560,7 @@ FocusScope {
         sheet: sheet
         width: parent.width
         shown: sheet.open && sheet.page === "bluetooth"
-        opacity: sheet.page === "bluetooth" ? 1 : 0
+        opacity: sheet.showing === "bluetooth" ? 1 : 0
         visible: opacity > 0
         enabled: sheet.page === "bluetooth"
 
@@ -512,7 +576,7 @@ FocusScope {
         sheet: sheet
         width: parent.width
         shown: sheet.open && sheet.page === "sound"
-        opacity: sheet.page === "sound" ? 1 : 0
+        opacity: sheet.showing === "sound" ? 1 : 0
         visible: opacity > 0
         enabled: sheet.page === "sound"
 
