@@ -1,6 +1,6 @@
-// The LLM card: the Claude weekly quota and the OpenRouter month
-// budget, each against its even-burn pace (DashQuota). The Opus/Sonnet
-// weekly rows show only with SHOW_SCOPED_QUOTAS=1 in ~/.config/dash/prefs
+// The LLM card: the Claude weekly quota and its Fable weekly quota,
+// each against its even-burn pace (DashQuota). The other models' weekly
+// rows show only with SHOW_SCOPED_QUOTAS=1 in ~/.config/dash/prefs
 // (dash archives them either way). A source unsynced for 15 min is
 // named red beside the title: its collector is failing (its SLA is
 // 1 min).
@@ -15,7 +15,9 @@ DashCard {
     required property var feed
 
     readonly property var c: feed.board && feed.board.llm ? feed.board.llm.claude_limits : null
-    readonly property var or: feed.board && feed.board.llm ? feed.board.llm.or_key : null
+    // The model whose weekly row shows whatever SHOW_SCOPED_QUOTAS says.
+    readonly property string pinnedModel: "Fable"
+    readonly property var pinned: c && c.scoped ? c.scoped.find(s => s.model === pinnedModel) ?? null : null
     property bool showScoped: false
 
     property FileView prefs: FileView {
@@ -72,7 +74,7 @@ DashCard {
     title: "LLM"
     icon: "data_usage"
     dimmed: feed.boardDown
-    alert: feed.board ? [late("claude", c), or && or.month_limit ? late("openrouter", or) : ""].filter(s => s).join(" · ") : ""
+    alert: feed.board ? [late("claude", c), pinned ? late(pinnedModel.toLowerCase(), pinned) : ""].filter(s => s).join(" · ") : ""
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -90,23 +92,20 @@ DashCard {
             onLaunch: (url, cmd) => card.launch(url, cmd)
         }
 
-        // A personal month budget (OR_MONTHLY_LIMIT), so its $ rides the
-        // name, not a plan tier.
         DashQuota {
-            visible: !!card.or && !!card.or.month_limit
-            name: "openrouter $" + (card.or && card.or.month_limit ? (card.or.month_limit % 1 === 0 ? card.or.month_limit : card.or.month_limit.toFixed(2)) : "")
-            win: "month"
-            url: "https://openrouter.ai/activity"
-            value: card.line(card.or?.pct_month, card.or?.resets_month, card.or?.pace_month)
-            pct: card.or && card.or.pct_month !== null && card.or.pct_month !== undefined ? card.or.pct_month : -1
-            pacePct: card.tick(card.or?.pace_month)
-            paceLevel: card.or?.pace_month?.level ?? ""
-            valueColor: card.tint(card.or?.pct_month, card.or?.pace_month)
+            name: "claude " + card.pinnedModel.toLowerCase()
+            win: "week"
+            url: "https://claude.ai/settings/usage"
+            value: card.line(card.pinned?.pct, card.pinned?.resets, card.pinned?.pace)
+            pct: card.pinned && card.pinned.pct !== null && card.pinned.pct !== undefined ? card.pinned.pct : -1
+            pacePct: card.tick(card.pinned?.pace)
+            paceLevel: card.pinned?.pace?.level ?? ""
+            valueColor: card.tint(card.pinned?.pct, card.pinned?.pace)
             onLaunch: (url, cmd) => card.launch(url, cmd)
         }
 
         Repeater {
-            model: card.showScoped && card.c && card.c.scoped ? card.c.scoped : []
+            model: card.showScoped && card.c && card.c.scoped ? card.c.scoped.filter(s => s.model !== card.pinnedModel) : []
 
             DashQuota {
                 required property var modelData

@@ -11,5 +11,5 @@ The data side of the bar's dash panel (dotfiles `home/hypr/.config/quickshell/ba
 ## Data-quality keys
 
 - OpenRouter `/activity` needs `OPENROUTER_MANAGEMENT_KEY` in `~/.config/openrouter.env`; without it only `/key` totals exist.
-- In `~/.config/dash/prefs`: `SHOW_SCOPED_QUOTAS=1` shows the Opus/Sonnet weekly rows (always archived in `claude_limits.scoped`); `IGNORE_FAILED=unit,unit` hides units that fail on every normal day so a new failure is the first red thing.
+- In `~/.config/dash/prefs`: the panel always shows Fable's weekly row, and `SHOW_SCOPED_QUOTAS=1` adds the other models' weekly rows (all archived in `claude_limits.scoped`); `IGNORE_FAILED=unit,unit` hides units that fail on every normal day so a new failure is the first red thing.
 - `ccusage` must be on PATH (npm global). Cost figures are list-price equivalents; the real Max constraint is the rate-limit percentages.
