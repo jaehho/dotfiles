@@ -41,6 +41,7 @@ One-offs inside packages:
 - `tmux` — TPM is a git clone under `~/.tmux`.
 - `theme` — run `bat cache --build` after it lands.
 - `hypr` — user units (wallhelper-fetch, awatcher, …) are `systemctl --user enable --now` the first time.
+- `hypr` — for qmlls in nvim, `touch ~/.config/quickshell/{bar,lock,polkit}/.qmlls.ini` once, outside the repo: Quickshell swaps each for a symlink to its own config in `$XDG_RUNTIME_DIR`, and a stowed copy swapped that way would stop every later `stow` of `hypr` ("existing target is not owned by stow"), `dotfiles-pull`'s included. Open QML through `~/.config/quickshell/<shell>/` for qmlls to read it.
 - `ssh` — `~/.ssh/jump_pass` is a real file, not in the repo (`chmod 600`); the config comment says how to create it.
 
 ## wonlab

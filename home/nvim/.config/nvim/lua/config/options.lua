@@ -39,7 +39,7 @@ vim.opt.sessionoptions = 'blank,buffers,curdir,folds,help,tabpages,winsize,winpo
 -- Treesitter parsers nvim-treesitter installs (plugins/lsp.lua)
 vim.g.ts_parsers = {
   'bash', 'c', 'css', 'diff', 'html', 'javascript', 'json', 'lua', 'luadoc',
-  'markdown', 'markdown_inline', 'python', 'query', 'regex', 'rust', 'toml',
+  'markdown', 'markdown_inline', 'python', 'qmljs', 'query', 'regex', 'rust', 'toml',
   'typescript', 'typst', 'vim', 'vimdoc', 'yaml',
 }
 
