@@ -69,7 +69,7 @@ Singleton {
     function hook(e) {
         if (e.appName === "screenshot" && e.summary === "Screenshot saved")
             return [home + "/.local/bin/screenshot", "open", e.body];
-        if (e.appName === "Claude Code")
+        if (e.appName === "Claude Code" || e.appName === "fish")
             return [home + "/.claude/hooks/notify.sh", "focus", e.hints["claude-window"] ?? "", e.hints["claude-tmux-socket"] ?? "", e.hints["claude-tmux"] ?? ""];
         return null;
     }

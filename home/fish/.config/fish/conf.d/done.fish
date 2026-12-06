@@ -34,6 +34,10 @@
 #   not hold every command for hyprctl's own 5 s.
 # - The kitty notification is skipped inside tmux, which drops OSC 99, so
 #   notify-send sends it instead.
+# - The notify-send toast carries the window and tmux pane it came from, in
+#   notify.sh's hints (claude-window, claude-tmux-socket, claude-tmux), so a
+#   click on it in the bar (Notifs.qml `hook`) goes to that pane, as a click
+#   on a Claude Code toast does.
 # conf.d/00-tmux-env.fish restores HYPRLAND_INSTANCE_SIGNATURE before this
 # file decides whether to turn itself on.
 
@@ -319,7 +323,15 @@ if set -q __done_enabled
                     end
                 end
 
-                notify-send --hint=int:transient:1 --urgency=$urgency --icon=utilities-terminal --app-name=fish --expire-time=$__done_notification_duration "$title" "$message"
+                set -l focus_hints
+                if test -n "$HYPRLAND_INSTANCE_SIGNATURE"; and test -n "$__done_initial_window_id"
+                    set -a focus_hints --hint=string:claude-window:0x$__done_initial_window_id
+                end
+                if test -n "$TMUX_PANE"
+                    set -a focus_hints --hint=string:claude-tmux-socket:(string split -f1 , -- $TMUX) --hint=string:claude-tmux:$TMUX_PANE
+                end
+
+                notify-send --hint=int:transient:1 $focus_hints --urgency=$urgency --icon=utilities-terminal --app-name=fish --expire-time=$__done_notification_duration "$title" "$message"
 
                 if test "$__done_notify_sound" -eq 1
                     echo -e "\a" # bell sound
