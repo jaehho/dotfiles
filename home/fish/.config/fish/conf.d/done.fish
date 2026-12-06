@@ -41,6 +41,10 @@
 # - The toast drops upstream's transient hint (no setting for it as of
 #   1.21.1), so the bar keeps it in its panel after the popup, as it keeps
 #   a Claude Code toast.
+# - __done_exclude defaults to every command but paru, pacman, makepkg and
+#   sudo: upstream has no list of commands to notify for, so the exclude
+#   pattern names the ones it lets through. A Claude session or an editor
+#   open for an hour said nothing a toast needed to.
 # conf.d/00-tmux-env.fish restores HYPRLAND_INSTANCE_SIGNATURE before this
 # file decides whether to turn itself on.
 
@@ -231,7 +235,7 @@ end
 if set -q __done_enabled
     set -g __done_initial_window_id ''
     set -q __done_min_cmd_duration; or set -g __done_min_cmd_duration 5000
-    set -q __done_exclude; or set -g __done_exclude '^git (?!push|pull|fetch)'
+    set -q __done_exclude; or set -g __done_exclude '^(?!(?:paru|pacman|makepkg|sudo)\b)'
     set -q __done_notify_sound; or set -g __done_notify_sound 0
     set -q __done_sway_ignore_visible; or set -g __done_sway_ignore_visible 0
     set -q __done_tmux_pane_format; or set -g __done_tmux_pane_format '[#{window_index}]'
