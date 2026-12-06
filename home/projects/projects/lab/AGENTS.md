@@ -26,6 +26,7 @@ Fly visual system and locomotion.
 - A notebook opens with `# Title` and a paragraph. A question notebook's question is a `##` heading that ends in a question mark, and its home page card shows the question; any other notebook's card shows the paragraph, and an older question notebook with a `### Question` heading the paragraph under it.
 - `pyproject.toml` ignores `E501` in `notebooks/` (markdown cells are one line per paragraph), so keep code lines under 79 by hand or with `ruff format`. `W505` runs only under `src/`.
 - Notebooks link to each other as `uv run python tools/link_notebooks.py --fix` writes them, each `?file=` path relative to `notebooks/`, since the `<leader>tp` editor serves that folder and the site reads links from it too (#117), and `tests/test_notebook_links.py` checks every link, including that a notebook links to the one it belongs to. A data notebook belongs to no notebook and names none of its readers.
+- Jaeho runs notebooks with `--watch` and autorun, so a saved change to a notebook or a `.py` module shows by itself. After a change, mention only a kernel restart or a page reload when one is needed. A change to `src/lab/dataflow/widget.js` or `widget.css` alone needs a kernel restart, since marimo's autoreload follows `.py` files only.
 
 ## Package (`src/lab/connectome`)
 
