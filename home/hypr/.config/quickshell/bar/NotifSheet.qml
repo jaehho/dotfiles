@@ -5,12 +5,9 @@ pragma ComponentBehavior: Bound
 // newest first; an empty sheet says so. NotifCenter places it on a
 // screen; it is an Item of its own so a harness can draw it.
 //
-// The keyboard is native, not a Hyprland submap: Up/Down, j/k or
-// Ctrl+n/p move, gg/Home and G/End jump, Enter runs the default action
-// and closes, x/d/Delete dismisses and moves to the next, Shift+C
-// clears all, `<` or `,` and
-// `>` or `.` press the first two buttons and 3–9 the rest, q or Esc
-// close. Super alone says `superPressed`: any Super chord closes the
+// The keyboard is native, not a Hyprland submap: `keyHelp` lists the
+// keys, and `?` shows that list in place of the cards until `?`, q or
+// Esc. Super alone says `superPressed`: any Super chord closes the
 // center before Hyprland acts on it. It takes keys while it has focus.
 //
 // Its implicitHeight is what it would like; given less, the list
@@ -25,6 +22,60 @@ Sheet {
     property bool open: false
     // gg needs two presses inside a second, as in vim.
     property real gAt: 0
+    // The key list shows in place of the cards.
+    property bool help: false
+
+    // What Keys.onPressed does, for the `?` view; keep the two in step.
+    readonly property var keyHelp: [
+        {
+            keys: [["J"], ["↓"], ["Ctrl", "N"]],
+            label: "Select the next"
+        },
+        {
+            keys: [["K"], ["↑"], ["Ctrl", "P"]],
+            label: "Select the previous"
+        },
+        {
+            keys: [["G", "G"], ["Home"]],
+            label: "Select the first"
+        },
+        {
+            keys: [["Shift", "G"], ["End"]],
+            label: "Select the last"
+        },
+        {
+            keys: [["Enter"]],
+            label: "Open it and close"
+        },
+        {
+            keys: [["X"], ["D"], ["Delete"]],
+            label: "Dismiss it"
+        },
+        {
+            keys: [["Shift", "C"]],
+            label: "Clear all"
+        },
+        {
+            keys: [[","], ["<"]],
+            label: "Press its first button"
+        },
+        {
+            keys: [["."], [">"]],
+            label: "Press its second button"
+        },
+        {
+            keys: [["3–9"]],
+            label: "Press its third to ninth"
+        },
+        {
+            keys: [["?"]],
+            label: "Show or hide these keys"
+        },
+        {
+            keys: [["Q"], ["Esc"]],
+            label: "Back out, or close"
+        }
+    ]
 
     signal closeRequested
     signal superPressed
@@ -32,8 +83,10 @@ Sheet {
     implicitHeight: column.implicitHeight + Theme.space.md * 2
 
     onOpenChanged: {
-        if (open)
+        if (open) {
+            help = false;
             list.currentIndex = Notifs.count > 0 ? 0 : -1;
+        }
     }
 
     // Activate a button of the selected notification by its place.
@@ -52,7 +105,15 @@ Sheet {
         const ctrl = event.modifiers & Qt.ControlModifier;
         const last = Notifs.count - 1;
         const key = event.key;
-        if (key === Qt.Key_Down || key === Qt.Key_J || (ctrl && key === Qt.Key_N))
+        if (key === Qt.Key_Question)
+            sheet.help = !sheet.help;
+        else if (sheet.help) {
+            // The cards are out of sight, so their keys do nothing here.
+            if (key === Qt.Key_Q || key === Qt.Key_Escape)
+                sheet.help = false;
+            else
+                return;
+        } else if (key === Qt.Key_Down || key === Qt.Key_J || (ctrl && key === Qt.Key_N))
             list.currentIndex = Math.min(last, list.currentIndex + 1);
         else if (key === Qt.Key_Up || key === Qt.Key_K || (ctrl && key === Qt.Key_P))
             list.currentIndex = Math.max(0, list.currentIndex - 1);
@@ -161,7 +222,7 @@ Sheet {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.preferredHeight: contentHeight
-            visible: Notifs.count > 0
+            visible: Notifs.count > 0 && !sheet.help
             clip: true
             spacing: Theme.space.sm
             boundsBehavior: Flickable.StopAtBounds
@@ -219,12 +280,21 @@ Sheet {
             }
         }
 
+        KeyTable {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.space.xs
+            Layout.topMargin: Theme.space.xs
+            Layout.bottomMargin: Theme.space.xs
+            visible: sheet.help
+            rows: sheet.keyHelp
+        }
+
         // Nothing left: a bell and a line, centered in the sheet's width.
         Item {
             Layout.fillWidth: true
             Layout.topMargin: Theme.space.xl
             Layout.bottomMargin: Theme.space.xl
-            visible: Notifs.count === 0
+            visible: Notifs.count === 0 && !sheet.help
             implicitHeight: empty.implicitHeight
 
             Column {
