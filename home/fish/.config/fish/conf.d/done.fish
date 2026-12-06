@@ -38,6 +38,9 @@
 #   notify.sh's hints (claude-window, claude-tmux-socket, claude-tmux), so a
 #   click on it in the bar (Notifs.qml `hook`) goes to that pane, as a click
 #   on a Claude Code toast does.
+# - The toast drops upstream's transient hint (no setting for it as of
+#   1.21.1), so the bar keeps it in its panel after the popup, as it keeps
+#   a Claude Code toast.
 # conf.d/00-tmux-env.fish restores HYPRLAND_INSTANCE_SIGNATURE before this
 # file decides whether to turn itself on.
 
@@ -331,7 +334,7 @@ if set -q __done_enabled
                     set -a focus_hints --hint=string:claude-tmux-socket:(string split -f1 , -- $TMUX) --hint=string:claude-tmux:$TMUX_PANE
                 end
 
-                notify-send --hint=int:transient:1 $focus_hints --urgency=$urgency --icon=utilities-terminal --app-name=fish --expire-time=$__done_notification_duration "$title" "$message"
+                notify-send $focus_hints --urgency=$urgency --icon=utilities-terminal --app-name=fish --expire-time=$__done_notification_duration "$title" "$message"
 
                 if test "$__done_notify_sound" -eq 1
                     echo -e "\a" # bell sound
