@@ -1,6 +1,6 @@
 ---
 name: easel
-description: Reads, renders, checks and edits Easel reference boards (folders ending in .easel) through the easel CLI, live in the open window when there is one. Use when a task touches a .easel board, such as laying out references, adding images or notes, framing columns, or checking overlaps.
+description: Reads, renders, checks and edits Easel reference boards (folders ending in .easel) through the easel CLI, live in the open window when there is one. Use when a task touches a .easel board, such as laying out references, adding images or notes, framing columns, or checking overlaps, and to show the user a screenshot, render or figure to review.
 ---
 
 # Easel boards
@@ -10,3 +10,10 @@ Read the Use section of `~/projects/easel/README.md` first: item names, live edi
 - Take sizes from `easel dump`: the renderer measures text, so never estimate a width. After a layout change, run `check`, then `render`, and Read the PNG before saying the layout looks right.
 - Make a layout one `easel apply BOARD ops.json --label "..."`, so the user takes it back with one Ctrl+Z. Say what you changed.
 - Change a board through the CLI, not by editing `board.json`: the CLI keeps ids, sizes and frames consistent.
+
+## Showing the user images
+
+- Use the board the project's `AGENTS.md` names; where it names none, ask which. Before each edit, check with `easel dump` that your frame is still there; if the board was saved or moved, find it among `easel boards` by your ids.
+- Put your items in a frame titled for your task, each an `add-image` with `link: true`, so that a new render of the file reaches the board, an `id` with a prefix of your own, and an `alt` that says what it shows and whether it waits for the user's verdict. Update the `alt` when he gives it.
+- Leave the user's items alone: text items and pen lines on the board are his notes.
+- Never run `easel open`: it raises the window. Edits reach an open window by themselves, and a closed board takes in changed files when it opens.
