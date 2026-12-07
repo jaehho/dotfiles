@@ -9,7 +9,7 @@ Type=oneshot
 # asleep offline). A failing ExecCondition leaves the unit inactive.
 ExecCondition=/usr/bin/curl -s -o /dev/null --max-time 10 \
     --retry 2 --retry-delay 3 --retry-all-errors \
-    https://nextcloud.wonhomelab.net/status.php
+    https://nextcloud.jaehho.com/status.php
 # nextcloud-app-password reads the app password from the Secret Service.
 # google-oauth-secret reads the OAuth client from google.env; tokens are
 # google-token / google-research-token (already authorized).

@@ -19,7 +19,7 @@ fileext = ".ics"
 
 [storage nextcloud_calendar_remote]
 type = "caldav"
-url = "https://nextcloud.wonhomelab.net/remote.php/dav/calendars/jaeho/"
+url = "https://nextcloud.jaehho.com/remote.php/dav/calendars/jaeho/"
 username = "jaeho"
 password.fetch = ["command", "/home/jaeho/.local/bin/nextcloud-app-password"]
 
@@ -37,7 +37,7 @@ fileext = ".vcf"
 
 [storage nextcloud_contacts_remote]
 type = "carddav"
-url = "https://nextcloud.wonhomelab.net/remote.php/dav/addressbooks/users/jaeho/"
+url = "https://nextcloud.jaehho.com/remote.php/dav/addressbooks/users/jaeho/"
 username = "jaeho"
 password.fetch = ["command", "/home/jaeho/.local/bin/nextcloud-app-password"]
 
