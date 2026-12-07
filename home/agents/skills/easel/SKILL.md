@@ -16,4 +16,4 @@ Read the Use section of `~/projects/easel/README.md` first: item names, live edi
 - Use the board the project's `AGENTS.md` names; where it names none, ask which. Before each edit, check with `easel dump` that your frame is still there; if the board was saved or moved, find it among `easel boards` by your ids.
 - Put your items in a frame titled for your task, each an `add-image` with `link: true`, so that a new render of the file reaches the board, an `id` with a prefix of your own, and an `alt` that says what it shows and whether it waits for the user's verdict. Update the `alt` when he gives it.
 - Leave the user's items alone: text items and pen lines on the board are his notes.
-- Never run `easel open`: it raises the window. Edits reach an open window by themselves, and a closed board takes in changed files when it opens.
+- Open a board that isn't open with `easel open --background BOARD`: its tab goes behind the others and nothing comes up. A plain `easel open` raises the window, so never run it. Edits reach an open window by themselves, and a closed board takes in changed files when it opens.
