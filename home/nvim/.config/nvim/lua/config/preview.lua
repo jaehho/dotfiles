@@ -216,6 +216,15 @@ end
 -- serve. A server stops when nvim quits or when its pane is stopped or
 -- killed by hand; killing a pane that is already gone does nothing.
 local spawned = {}
+
+-- marimo writes its registry entry about 3 s after launch (2.85 s
+-- measured), later on a cold cache, so the wait polls on a timer
+-- instead of blocking the editor. A folder whose server is still
+-- starting gets no second one from a repeated <leader>tp.
+local MARIMO_POLL_MS = 200
+local MARIMO_START_TIMEOUT_MS = 30000
+local starting = {}
+
 vim.api.nvim_create_autocmd('VimLeavePre', {
   callback = function()
     for _, pane in pairs(spawned) do
@@ -301,20 +310,39 @@ function M.toggle()
         marimo_cmd = vim.fn.shellescape(venv_python) .. ' ' .. vim.fn.shellescape(writelog)
       end
       local cmd = marimo_cmd .. ' edit --watch --no-token --headless ' .. vim.fn.shellescape(dir)
+      if starting[dir] then
+        vim.notify('marimo is still starting', vim.log.levels.INFO)
+        return
+      end
       local result = vim.system {
         'tmux', 'split-window', '-v', '-d', '-l', '10', '-c', root,
         '-P', '-F', '#{pane_id}', cmd,
       }:wait()
       spawned[dir] = vim.trim(result.stdout or '')
-      for _ = 1, 20 do
-        vim.wait(100)
-        server = find_marimo_workspace(src)
-        if server then
-          show_marimo(server, src)
+      starting[dir] = true
+      vim.notify('Starting marimo…', vim.log.levels.INFO)
+      local waited = 0
+      local timer = vim.uv.new_timer()
+      timer:start(MARIMO_POLL_MS, MARIMO_POLL_MS, vim.schedule_wrap(function()
+        if timer:is_closing() then
           return
         end
-      end
-      vim.notify('marimo started in tmux; no registry entry yet', vim.log.levels.WARN)
+        waited = waited + MARIMO_POLL_MS
+        local started = find_marimo_workspace(src)
+        if started or waited >= MARIMO_START_TIMEOUT_MS then
+          timer:close()
+          starting[dir] = nil
+        end
+        if started then
+          show_marimo(started, src)
+          vim.notify(('Opened in marimo workspace :%d'):format(started.port), vim.log.levels.INFO)
+        elseif waited >= MARIMO_START_TIMEOUT_MS then
+          vim.notify(
+            ('marimo has not registered after %d s; see its tmux pane'):format(MARIMO_START_TIMEOUT_MS / 1000),
+            vim.log.levels.WARN
+          )
+        end
+      end))
     else
       local dap = require 'dap'
       if dap.session() then
