@@ -32,7 +32,7 @@ Shared code is an installable package of regular Python modules, one per concern
 
 ## Data
 
-- A data notebook shows each data file its folder's notebooks use, once: the source as a link (the data release, the page, or the repository at its commit) with the file's name there; the raw table, whole when small, its schema and first rows from a lazy scan when large; the call that makes the format the analysis uses, with its result; and the file's quirks. It is a reference and names none of the notebooks that use it.
+- A data notebook shows each data file its folder's notebooks use, once: the source as a link (the data release, the page, or the repository at its commit) with the file's name there; the raw table whole, with its schema, a large file as the table of its lazy scan; the call that makes the format the analysis uses, with its result; and the file's quirks. It is a reference and names none of the notebooks that use it.
 - A question notebook's Data section says in a sentence per source what it supplies to this question, linked to its section of the data notebook. It shows a raw table only for a file no data notebook covers, and a quirk of the data that bears on the result still gets its sentence there.
 - A reader function returns a file as shipped, under the file's own column names. Each transform is a separate function named for what it makes; no function both reads and reshapes.
 - A fetched file keeps the name and folder path its source gives it.
@@ -47,7 +47,7 @@ How to write the function itself (parameters, names, returns, levels of abstract
 
 - Imports go in `with app.setup:`, and cell-local temporaries, loop variables included, are `_`-prefixed; `marimo check --strict` (Before calling it done) catches a name defined in two cells and a setup cell that reads another cell.
 - marimo regenerates the file on save, so comments between cells and trailing comments in `with app.setup:` and `@app.function` bodies are lost. Put a comment on its own line inside a cell or function.
-- Show a table as `mo.ui.table(df, label="...")` with `selection=None`, never as a bare DataFrame at the end of a cell, so it carries a title wherever it is seen. Show it whole, not `.head()` (marimo pages it), except the first rows of a lazy scan of a large file (Data). The label is Markdown and names what the rows are, as a figure title does.
+- Show a table as `mo.ui.table(df, label="...")` with `selection=None`, never as a bare DataFrame at the end of a cell, so it carries a title wherever it is seen. Show it whole, not `.head()`: marimo pages it, and given a lazy scan (a polars `LazyFrame`) it reads only the rows a page shows, while its filters, sorts and search cover the whole file. The label is Markdown and names what the rows are, as a figure title does.
 - Every cell hides its code (`hide_code=True`): the page shows text and outputs, and a reader who wants a cell's code opens it there; the code itself lives in the file and the package.
 - A cell with a display equation has braces, so keep it a raw `mo.md(r"...")` and put interpolated sentences in their own `mo.md(rf"...")` cell.
 
