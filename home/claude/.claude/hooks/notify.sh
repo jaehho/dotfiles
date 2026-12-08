@@ -272,8 +272,9 @@ if [[ "${1:-}" == "watch" ]]; then
 fi
 
 # ── Alert mode: one of ome's alerts, from its bridge (ome#34) ───────────────
-# The bridge reads that the owner is here (screen unlocked, recent input)
-# before it runs this, so `away` never quiets it. In a call the title goes
+# The bridge runs this only while the screen is unlocked, the one sign ome
+# takes that the owner is here; `away` still quiets the beep, as it does a
+# Claude Code toast's. In a call the title goes
 # too: ome's titles name a mail's sender and subject. The click goes to focus
 # mode through the bar's hook for app name ome, with the hints below. The bridge
 # takes the printed id as proof the toast showed; without one, ome pushes
