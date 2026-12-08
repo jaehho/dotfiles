@@ -97,6 +97,11 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/notify.sh"
+          },
+          {
+            "type": "command",
+            "command": "EASEL_NO_REBUILD=1 ~/.local/bin/easel changes --hook",
+            "timeout": 5
           }
         ]
       }
