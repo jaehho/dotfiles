@@ -71,6 +71,9 @@ Singleton {
             return [home + "/.local/bin/screenshot", "open", e.body];
         if (e.appName === "Claude Code" || e.appName === "fish")
             return [home + "/.claude/hooks/notify.sh", "focus", e.hints["claude-window"] ?? "", e.hints["claude-tmux-socket"] ?? "", e.hints["claude-tmux"] ?? ""];
+        // ome's alerts while he is here (notify.sh alert mode, ome#34).
+        if (e.appName === "ome")
+            return [home + "/.claude/hooks/notify.sh", "focus", "", "", e.hints["ome-tmux"] ?? "", e.hints["ome-host"] ?? "", e.hints["ome-url"] ?? ""];
         return null;
     }
 

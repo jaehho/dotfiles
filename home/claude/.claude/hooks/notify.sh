@@ -5,8 +5,13 @@
 # with source window/tmux pane carried as hints; Notification,
 # UserPromptSubmit, Stop and StopFailure also go to ome's /hooks/session
 # (post_to_ome), when its token is there.
-# Focus mode (`notify.sh focus <window> <socket> <pane>`, run by the bar's
-# notification daemon on a click, Notifs.qml `hook`): focus that source.
+# Focus mode (`notify.sh focus <window> <socket> <pane> [<host> <url>]`, run
+# by the bar's notification daemon on a click, Notifs.qml `hook`): focus that
+# source; for one of ome's alerts (a url), attach to its session's tmux
+# window on <host> over ssh, or open its page of ome.
+# Alert mode (`notify.sh alert <title> <body> <url> [<host> <target>]`, run by
+# ome's bridge, sessbridge notify, while the owner is here, ome#34): one of
+# ome's alerts as a toast with the same beep and quiet rules; prints its id.
 # Watch mode (`notify.sh watch ...`, started detached by hook mode): close
 # one notification once its source is seen or gone.
 #
@@ -25,6 +30,11 @@
 set -euo pipefail
 
 LOG="${XDG_STATE_HOME:-$HOME/.local/state}/claude-notify.log"
+# How long a toast's popup stays. -t 0 is NOT "never expire" in the bar's
+# daemon: expire_timeout 0 falls back to its default (5s), as swaync's did.
+# That only hides the popup; the center keeps the entry. 12s gives the toast
+# time to be clicked.
+TOAST_MS=12000
 
 log() {
   printf '%s %s\n' "$(date +%FT%T)" "$*" >>"$LOG" 2>/dev/null || true
@@ -137,11 +147,63 @@ unquote() {
   printf '%s' "$v"
 }
 
+play_sound() {
+  setsid ffplay -nodisp -autoexit -loglevel quiet -f lavfi "sine=f=800:d=0.15" </dev/null &>/dev/null &
+}
+
+# Why to stay quiet now, or nothing. The bar already hides the popup under
+# Do Not Disturb; the beep is ours, so it has to ask too. An open capture
+# stream is a call or a steno recording: no beep into it, and no reply text
+# on a screen that may be shared. Each check gives up after a second, so a
+# bar that is not running cannot hold the hook.
+quiet_reason() {
+  if [[ -n "$(timeout 1 pactl list short source-outputs 2>/dev/null)" ]]; then
+    echo mic
+  elif [[ "$(timeout 1 qs -c bar ipc call notifs dnd 2>/dev/null)" == "true" ]]; then
+    echo dnd
+  elif away; then
+    echo away
+  else
+    return 1
+  fi
+}
+
+# ActivityWatch's AFK watcher says afk, and said so in the last two minutes.
+# A stopped watcher or server counts as present, so the beep fails on.
+away() {
+  curl -s -m 1 "http://127.0.0.1:5600/api/0/buckets/aw-watcher-afk_$(uname -n)/events?limit=1" 2>/dev/null \
+    | jq -e --argjson now "$(date +%s)" '.[0]
+        | .data.status == "afk"
+          and (.timestamp | sub("\\.[0-9]+"; "") | fromdateiso8601) + .duration > $now - 120' \
+      >/dev/null 2>&1
+}
+
+# A tmux host or target from one of ome's alerts, which a remote shell reads:
+# no spaces or shell characters, and no leading dash, which ssh or tmux would
+# take for an option (sessbridge's TMUX_PLACE_WORD).
+plain_word() {
+  [[ "${1:-}" =~ ^[A-Za-z0-9_.:%@=+][A-Za-z0-9_.:%@=+-]*$ ]]
+}
+
 # ── Focus mode: the daemon's hook on a click ─────────────────────────────────
 if [[ "${1:-}" == "focus" ]]; then
   addr=$(unquote "${2:-}")
   socket=$(unquote "${3:-}")
   target=$(unquote "${4:-}")
+  host=$(unquote "${5:-}")
+  url=$(unquote "${6:-}")
+
+  # One of ome's alerts (alert mode): its session's tmux window on another
+  # host, in a new kitty, else its page of ome in the browser.
+  if [[ -n "$url" ]]; then
+    if plain_word "$host" && plain_word "$target"; then
+      setsid -f kitty -e ssh -t "$host" tmux attach-session -t "$target" \
+        </dev/null >/dev/null 2>&1
+    elif [[ "$url" == https://* ]]; then
+      setsid -f xdg-open "$url" </dev/null >/dev/null 2>&1
+    fi
+    exit 0
+  fi
 
   recover_hypr || true
   if [[ -n "$target" ]]; then
@@ -209,6 +271,34 @@ if [[ "${1:-}" == "watch" ]]; then
   exit 0
 fi
 
+# ── Alert mode: one of ome's alerts, from its bridge (ome#34) ───────────────
+# The bridge reads that the owner is here (screen unlocked, recent input)
+# before it runs this, so `away` never quiets it. In a call the title goes
+# too: ome's titles name a mail's sender and subject. The click goes to focus
+# mode through the bar's hook for app name ome, with the hints below. The bridge
+# takes the printed id as proof the toast showed; without one, ome pushes
+# the alert to the phone instead, so a notify-send that hangs is cut off
+# well inside the bridge's own limit, before it can show the toast late.
+if [[ "${1:-}" == "alert" ]]; then
+  TITLE="${2:-}" BODY="${3:-}" URL="${4:-}" HOST="${5:-}" TARGET="${6:-}"
+  QUIET=$(quiet_reason) || QUIET=""
+  case "$QUIET" in
+    "") play_sound ;;
+    mic) TITLE="ome" BODY="Open ome to read it." ;;
+  esac
+  NOTIF_ID=$(timeout 5 notify-send --print-id \
+    --app-name=ome \
+    -u normal \
+    -t "$TOAST_MS" \
+    -h "string:ome-url:$URL" \
+    ${HOST:+-h "string:ome-host:$HOST"} \
+    ${TARGET:+-h "string:ome-tmux:$TARGET"} \
+    -- "$TITLE" "$BODY" 2>/dev/null) || exit 1
+  log "alert id=$NOTIF_ID host=${HOST:-none} quiet=${QUIET:-none}"
+  printf '%s\n' "$NOTIF_ID"
+  exit 0
+fi
+
 INPUT=$(cat)
 EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
 
@@ -256,37 +346,6 @@ truncate() {
   else
     echo "$text"
   fi
-}
-
-play_sound() {
-  setsid ffplay -nodisp -autoexit -loglevel quiet -f lavfi "sine=f=800:d=0.15" </dev/null &>/dev/null &
-}
-
-# Why to stay quiet now, or nothing. The bar already hides the popup under
-# Do Not Disturb; the beep is ours, so it has to ask too. An open capture
-# stream is a call or a steno recording: no beep into it, and no reply text
-# on a screen that may be shared. Each check gives up after a second, so a
-# bar that is not running cannot hold the hook.
-quiet_reason() {
-  if [[ -n "$(timeout 1 pactl list short source-outputs 2>/dev/null)" ]]; then
-    echo mic
-  elif [[ "$(timeout 1 qs -c bar ipc call notifs dnd 2>/dev/null)" == "true" ]]; then
-    echo dnd
-  elif away; then
-    echo away
-  else
-    return 1
-  fi
-}
-
-# ActivityWatch's AFK watcher says afk, and said so in the last two minutes.
-# A stopped watcher or server counts as present, so the beep fails on.
-away() {
-  curl -s -m 1 "http://127.0.0.1:5600/api/0/buckets/aw-watcher-afk_$(uname -n)/events?limit=1" 2>/dev/null \
-    | jq -e --argjson now "$(date +%s)" '.[0]
-        | .data.status == "afk"
-          and (.timestamp | sub("\\.[0-9]+"; "") | fromdateiso8601) + .duration > $now - 120' \
-      >/dev/null 2>&1
 }
 
 case "$EVENT" in
@@ -421,13 +480,10 @@ if recover_hypr; then
   esac
   [[ -n "$QUIET" ]] && log "quiet event=$EVENT reason=$QUIET"
 
-  # -t 0 is NOT "never expire" in the bar's daemon: expire_timeout 0 falls
-  # back to its default (5s), as swaync's did. That only hides the popup;
-  # the center keeps the entry. 12s gives the toast time to be clicked.
   NOTIF_ID=$(notify-send --print-id \
     --app-name="Claude Code" \
     -u "${URGENCY:-normal}" \
-    -t 12000 \
+    -t "$TOAST_MS" \
     ${WINDOW_ADDR:+-h "string:claude-window:$WINDOW_ADDR"} \
     ${TMUX_SOCKET:+-h "string:claude-tmux-socket:$TMUX_SOCKET"} \
     ${TMUX_TARGET:+-h "string:claude-tmux:$TMUX_TARGET"} \
