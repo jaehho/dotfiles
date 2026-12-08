@@ -15,7 +15,7 @@ A new analysis starts as an exploration, not a notebook.
 
 1. Explore in plain scripts in a dated folder, `explorations/YYYY-MM-DD-<slug>/`, as Noble (2009) dates a project's computational experiments (doi:10.1371/journal.pcbi.1000424). It holds the scripts, a `README.md` report, and the figures the report shows, committed on the analysis's topic branch. A script may import the package; nothing imports a script, and no exploration code moves into the package.
 2. Run it to complete results. The report gives the main result first, then every choice with the alternatives tried and what each changes, then the dead ends, so the build revisits each choice instead of inheriting the first cut. A bug the build finds is fixed in the exploration, and its report says what changed. When the folder merges follows the project's branch rules; once merged it is not edited, and a later look at it is a new folder.
-3. Build the notebook a section at a time: write one section, show its rendered output, and wait for the user before the next, unless they ask for more at once. Restructure an existing notebook the same way. The main result under the opening, and each section's reading of its result, are offered in the reply, drafted from the rendered output, and go into the notebook only when the user takes them.
+3. Build the notebook a section at a time: write one section, show its rendered output, and wait for the user before the next, unless they ask for more at once. Restructure an existing notebook the same way. Write the main result under the opening, and each section's reading of its result, into the notebook from the rendered output; the user revises them there.
 
 ## Layout
 
