@@ -91,10 +91,14 @@ Sheet {
         return ["sh", "-c", "printf '%s\\t\\n' \"$1\" | " + script, "sh", String(id)];
     }
 
+    // A text entry names its type: wl-copy guesses one for piped input and
+    // calls text that starts with "From " an mbox, which GUI apps then can't
+    // paste (wl-clipboard#287). Images keep the guess, which gets them right.
     function copy(entry) {
         if (!entry)
             return;
-        Quickshell.execDetached(sheet.run("cliphist decode | wl-copy", entry.id));
+        const copier = entry.image ? "wl-copy" : "wl-copy --type text/plain";
+        Quickshell.execDetached(sheet.run("cliphist decode | " + copier, entry.id));
         sheet.closeRequested();
     }
 
