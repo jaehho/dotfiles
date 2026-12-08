@@ -1,23 +1,12 @@
 #!/bin/sh
-# Easel's post-save hook (Easel's README, "Post-save hook"; easel#48):
-# keep each board's board.json in a git repository of its own, a commit
-# a save. Easel starts this after every write of a board, with the
-# board's folder, and does not wait for it. A board inside another
-# repository is told about and left alone, never given a nested one.
+# Easel's post-save hook (Easel's README, "Hooks"; easel#48): keep each
+# board's board.json in a git repository of its own, a commit a save.
+# Easel starts this after every write of a board, with the board's
+# folder, and does not wait for it. A board inside another repository is
+# left alone, never given a nested one; the post-open hook tells of it.
 set -u
 cd "$1" || exit 1
-here=$(pwd -P)
-
-if outer=$(git -C "$here/.." rev-parse --show-toplevel 2>/dev/null); then
-    # Told once a login, not at every save.
-    told="${XDG_RUNTIME_DIR:-/tmp}/easel-post-save/$(printf %s "$here" | sha256sum | cut -c1-16)"
-    [ -e "$told" ] && exit 0
-    mkdir -p "${told%/*}" && : >"$told"
-    why="$here is inside the git repository $outer, so it is not kept in a repository of its own."
-    logger -t easel-post-save "$why"
-    notify-send -a Easel "Board not kept in git" "$why" 2>/dev/null
-    exit 0
-fi
+git -C .. rev-parse --is-inside-work-tree >/dev/null 2>&1 && exit 0
 
 if [ ! -d .git ]; then
     git init -q || exit 1

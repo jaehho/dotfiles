@@ -1,0 +1,7 @@
+#!/bin/sh
+# Easel's post-open hook (Easel's README, "Hooks"): what this prints shows
+# on the board just opened. A board inside a git repository gets no
+# history from the post-save hook, so it says so.
+outer=$(git -C "$1/.." rev-parse --show-toplevel 2>/dev/null) || exit 0
+case $outer in "$HOME"/*) outer="~${outer#"$HOME"}" ;; esac
+echo "This board is inside the git repository $outer, so its history is not kept. Move it out to keep it."
