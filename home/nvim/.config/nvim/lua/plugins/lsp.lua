@@ -16,9 +16,42 @@ local function is_unwritten_wikilink(bufnr, diagnostic)
   return ok and line:sub(col + 1, col + 2) == '[['
 end
 
+---Copilot sends each inline suggestion with a range that starts at the line's
+---start, and Neovim draws any suggestion with a nonempty range as 'overlay'
+---ghost text, which is cut at the window edge instead of wrapping
+---(neovim#42841). When the suggestion replaces nothing to the right of where
+---its ghost text starts, 'inline' draws the same text and wraps with the line.
+---Remove once Neovim wraps or stops using overlay for such ranges.
+local function wrap_inline_completion()
+  require 'vim.lsp.inline_completion'
+  local Completor = require('vim.lsp._capability').all.inline_completion
+  local namespace = vim.api.nvim_create_namespace 'nvim.lsp.inline_completion'
+  local show = Completor.show
+  Completor.show = function(self, ...)
+    show(self, ...)
+    local range = self.current and self.current.range
+    local mark = vim.api.nvim_buf_get_extmarks(self.bufnr, namespace, 0, -1, { details = true, limit = 1 })[1]
+    if not (range and mark) then
+      return
+    end
+    local id, row, col, details = unpack(mark)
+    local _, _, end_row, end_col = range:to_extmark()
+    if details.virt_text_pos == 'overlay' and end_row == row and end_col <= col then
+      vim.api.nvim_buf_set_extmark(self.bufnr, namespace, row, col, {
+        id = id,
+        virt_text = details.virt_text,
+        virt_lines = details.virt_lines,
+        virt_text_pos = 'inline',
+        hl_mode = details.hl_mode,
+      })
+    end
+  end
+end
+
 return {
   {
     'neovim/nvim-lspconfig',
+    init = wrap_inline_completion,
     opts = {
       -- Ghosts on their own rows instead of eol virtual_text (which
       -- hard-cuts at the window edge). Stock virt_lines also trunc at the
