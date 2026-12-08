@@ -149,6 +149,38 @@ session_focused() {
     | grep -q '^xterm-kitty .*\bfocused\b'
 }
 
+# Whether process pid is an ssh to host: host, or user@host, is one of its
+# arguments.
+ssh_reaches() {
+  local pid="$1" host="$2" word
+  while IFS= read -r -d '' word; do
+    [[ "$word" == "$host" || "$word" == *"@$host" ]] && return 0
+  done <"/proc/$pid/cmdline"
+  return 1
+} 2>/dev/null
+
+# Prints the address of a window here that shows tmux session on host over
+# ssh: a window holding an ssh to host, titled "<session>:<window>" as
+# .tmux.conf's set-titles-string has tmux title it there. The ssh process,
+# not its connection, says which window: ssh shares one connection to a
+# host among all its sessions (ControlMaster). Returns 1 when none does.
+remote_session_window() {
+  local host="$1" session="$2" clients pid addr
+  [[ -n "$session" ]] || return 1
+  clients=$(hyprctl clients -j 2>/dev/null) || return 1
+  for pid in $(pgrep -x ssh); do
+    ssh_reaches "$pid" "$host" || continue
+    addr=$(window_of_pid "$clients" "$pid") || continue
+    if jq -e --arg a "$addr" --arg s "$session:" \
+        'any(.[]; .address == $a and (.title | startswith($s)))' \
+        <<<"$clients" >/dev/null 2>&1; then
+      printf '%s' "$addr"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # Unique bus name of the notification daemon. A daemon restart drops
 # every toast and numbers new ones from 1 again, so a watcher must not
 # close an id once the owner has changed.
@@ -240,13 +272,25 @@ if [[ "${1:-}" == "focus" ]]; then
   host=$(unquote "${5:-}")
   url=$(unquote "${6:-}")
 
-  # A toast from a session on another host (remote mode): its pane's tmux
-  # window there, in a new kitty.
+  # A toast from a session on another host (remote mode): there, its pane
+  # becomes current in its session (show-pane mode); here, a kitty that
+  # shows that session comes forward, else a new kitty attaches to it. A
+  # pane gone there opens nothing; a host that does not answer gets the new
+  # kitty, whose ssh says why.
   if [[ -n "$host" ]]; then
-    if plain_word "$host" && plain_word "$target"; then
-      setsid -f kitty -e ssh -t "$host" tmux attach-session -t "$target" \
-        </dev/null >/dev/null 2>&1
+    plain_word "$host" && plain_word "$target" || exit 0
+    recover_hypr || true
+    if session=$(timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" \
+        .claude/hooks/notify.sh show-pane "$target" </dev/null 2>/dev/null); then
+      if addr=$(remote_session_window "$host" "$session"); then
+        hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
+        exit 0
+      fi
+    elif (( $? == 3 )); then
+      exit 0
     fi
+    setsid -f kitty -e ssh -t "$host" tmux attach-session -t "$target" \
+      </dev/null >/dev/null 2>&1
     exit 0
   fi
   # One of ome's alerts (alert mode): its page of ome in the browser.
@@ -288,6 +332,21 @@ if [[ "${1:-}" == "focus" ]]; then
   if [[ -n "$addr" ]] && window_alive "$addr"; then
     hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
   fi
+  exit 0
+fi
+
+# ── Show-pane mode: make a pane current in its tmux session ─────────────────
+# Run over ssh by a click on the laptop (focus mode) on a toast this host
+# sent: the pane's window and the pane become current, so a kitty showing
+# its session shows the pane, and the session's name is printed for focus
+# mode to find that kitty by its title. Exits 3 when the pane is gone.
+if [[ "${1:-}" == "show-pane" ]]; then
+  pane="${2:-}"
+  [[ "$pane" == %* ]] && plain_word "$pane" || exit 2
+  [[ "$(pane_state "$pane")" != gone ]] || exit 3
+  tmux select-window -t "$pane" 2>/dev/null || true
+  tmux select-pane -t "$pane" 2>/dev/null || true
+  tmux display-message -t "$pane" -p '#{session_name}'
   exit 0
 fi
 

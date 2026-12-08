@@ -73,6 +73,7 @@ class NotifyStubs(unittest.TestCase):
     tabctl = "exit 1"
     ssh_answer = ""
     ssh_delay = 0
+    ssh_exit = 0
     hyprctl = "exit 1"
 
     def setUp(self):
@@ -101,6 +102,7 @@ class NotifyStubs(unittest.TestCase):
             "kitty": "true",
             "xdg-open": "true",
             "tabctl": self.tabctl,
+            "pgrep": 'echo "${SSH_PIDS:-}"',
         }
         for tool, answer in answers.items():
             self.write_stub(
@@ -128,7 +130,8 @@ class NotifyStubs(unittest.TestCase):
             f'printf "%s\\n" "$@" > "{self.calls}/ssh-$n.argv"\n'
             f'cat > "{self.calls}/ssh-$n.in"\n'
             f"sleep {self.ssh_delay}\n"
-            f"printf '%s' '{self.ssh_answer}'\n",
+            f"printf '%s' '{self.ssh_answer}'\n"
+            f"exit {self.ssh_exit}\n",
         )
         tmux_state = self.tmp / "tmux"
         self.write_stub(
@@ -137,6 +140,7 @@ class NotifyStubs(unittest.TestCase):
             'case "$*" in\n'
             f'  *pane_tty*) echo /dev/null ;;\n'
             f'  *"#{{session_id}}"*) echo \\$3 ;;\n'
+            f'  *"#{{session_name}}"*) echo ome ;;\n'
             f'  *window_active*) cat "{tmux_state}/pane" 2>/dev/null'
             " || exit 1 ;;\n"
             f'  *list-clients*) cat "{tmux_state}/clients" 2>/dev/null ;;\n'
@@ -606,7 +610,47 @@ class TestAlertNotShown(NotifyStubs):
 
 
 class TestClick(NotifyStubs):
-    def test_a_toast_from_wonlab_attaches_to_its_panes_window(self):
+    """A click on a toast, in focus mode; for one from wonlab, its ssh
+    to wonlab runs show-pane there, which the stub answers as the
+    session `ome` (`ssh_answer`)."""
+
+    ssh_answer = "ome\n"
+    hyprctl = 'case "$1" in clients) cat "$HYPR_CLIENTS" ;; esac'
+
+    def kitty_with_ssh(self, title, *, host="wonlab"):
+        """A kitty window here whose ssh to `host` its title names: a
+        process with `host` in its argv, as a window of the compositor."""
+        ssh = subprocess.Popen(
+            ["python3", "-c", "import time; time.sleep(30)", host]
+        )
+        self.addCleanup(ssh.wait)
+        self.addCleanup(ssh.kill)
+        self.env["SSH_PIDS"] = str(ssh.pid)
+        clients = self.tmp / "clients.json"
+        clients.write_text(
+            json.dumps(
+                [{"address": "0xabc", "pid": ssh.pid, "title": title}]
+            )
+        )
+        self.env["HYPR_CLIENTS"] = str(clients)
+
+    def test_a_kitty_that_shows_its_session_comes_forward(self):
+        self.kitty_with_ssh("ome:lab")
+
+        self.run_script("focus", "", "", "%5", "wonlab")
+
+        argv = self.called("ssh-0.argv")
+        self.assertEqual(
+            argv[-4:], ["wonlab", ".claude/hooks/notify.sh", "show-pane", "%5"]
+        )
+        self.assertIn('hl.dsp.focus({ window = "address:0xabc" })',
+                      self.called("hyprctl"))
+        time.sleep(0.5)
+        self.assertIsNone(self.called("kitty"))
+
+    def test_a_kitty_on_another_session_stays_and_a_new_one_attaches(self):
+        self.kitty_with_ssh("lab:manager")
+
         self.run_script("focus", "", "", "%5", "wonlab")
 
         self.assertEqual(
@@ -614,6 +658,59 @@ class TestClick(NotifyStubs):
             ["-e", "ssh", "-t", "wonlab", "tmux", "attach-session", "-t", "%5"],
         )
 
+    def test_a_kitty_with_a_local_session_of_that_name_stays(self):
+        self.kitty_with_ssh("ome:lab", host="raider")
+
+        self.run_script("focus", "", "", "%5", "wonlab")
+
+        self.assertIsNotNone(self.called("kitty", wait=DETACHED_WAIT_S))
+
+    def test_a_toast_from_wonlab_attaches_to_its_panes_window(self):
+        self.env["HYPR_CLIENTS"] = "/nonexistent"
+
+        self.run_script("focus", "", "", "%5", "wonlab")
+
+        self.assertEqual(
+            self.called("kitty", wait=DETACHED_WAIT_S),
+            ["-e", "ssh", "-t", "wonlab", "tmux", "attach-session", "-t", "%5"],
+        )
+
+
+class TestClickOnAGonePane(NotifyStubs):
+    ssh_exit = 3
+
+    def test_nothing_opens(self):
+        self.run_script("focus", "", "", "%5", "wonlab")
+
+        time.sleep(1)
+        self.assertIsNone(self.called("kitty"))
+
+
+class TestShowPane(NotifyStubs):
+    """show-pane on wonlab, which a click on the laptop runs over ssh."""
+
+    def test_the_pane_becomes_current_and_its_session_is_named(self):
+        self.set_pane(HIDDEN)
+
+        done = self.run_script("show-pane", "%5")
+
+        self.assertEqual((done.returncode, done.stdout), (0, "ome\n"))
+        tmux = (self.calls / "tmux").read_text()
+        self.assertIn("select-window -t %5", tmux)
+        self.assertIn("select-pane -t %5", tmux)
+
+    def test_a_gone_pane_exits_3(self):
+        done = self.run_script("show-pane", "%5")
+
+        self.assertEqual(done.returncode, 3)
+
+    def test_anything_but_a_pane_id_is_refused(self):
+        done = self.run_script("show-pane", "ome:1")
+
+        self.assertEqual(done.returncode, 2)
+
+
+class TestClickElsewhere(NotifyStubs):
     def test_a_place_a_shell_would_split_opens_nothing(self):
         self.run_script("focus", "", "", "ome:a b; rm -rf ~", "wonlab")
 
