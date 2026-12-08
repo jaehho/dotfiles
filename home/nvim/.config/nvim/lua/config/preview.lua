@@ -189,6 +189,7 @@ local function find_marimo_workspace(src)
       best_score = score
       best = {
         pid = server.pid,
+        version = server.version,
         host = server.host,
         port = server.port,
         base_url = server.base_url or '',
@@ -224,6 +225,9 @@ local spawned = {}
 -- starting gets no second one from a repeated <leader>tp.
 local MARIMO_POLL_MS = 200
 local MARIMO_START_TIMEOUT_MS = 30000
+-- config.marimo_follow waits as long for the server's host record.
+M.MARIMO_POLL_MS = MARIMO_POLL_MS
+M.MARIMO_START_TIMEOUT_MS = MARIMO_START_TIMEOUT_MS
 local starting = {}
 
 vim.api.nvim_create_autocmd('VimLeavePre', {

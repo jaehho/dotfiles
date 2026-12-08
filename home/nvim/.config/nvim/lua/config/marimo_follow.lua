@@ -20,6 +20,8 @@ local CATALOG_TIMEOUT_S = '5'
 -- "Local discovery").
 local SHARED_BITS = tonumber('077', 8)
 local WINDOW = 'marimo-notebooks'
+-- The first marimo with the host protocol.
+local HOST_PROTOCOL_SINCE = '0.26.0'
 
 local HEADER_PATTERNS = {
   '^@app%.cell',
@@ -187,11 +189,24 @@ local function cell_at(buf, line)
   return index, count
 end
 
----Load the cell's address in the notebook's tab, which stays where it is
----in the window and does not take focus; nothing happens without one.
+---Send the notebook's tab to the cell, a jump within the page that leaves
+---the tab where it is and takes no focus. `tabctl goto` loads the tab's own
+---address with this fragment, not the address built here (jaehho/tabctl#1):
+---marimo rewrites the tab's query string (`/` in `file` becomes %2F), so
+---loading the built address would reload the page. It exits 1 when no tab
+---shows the notebook, and a failed call leaves the cell to be shown at the
+---next rest.
 local function show_cell(state, cell_id)
-  local url = state.page .. '#cell-' .. cell_id
-  vim.system({ 'tabctl', '--instance', WINDOW, 'goto', url, '--match-param', 'file' }, { text = true })
+  local command = { 'tabctl', '--instance', WINDOW, 'goto', state.page .. '#cell-' .. cell_id, '--match-param', 'file' }
+  vim.system(command, { text = true }, function(out)
+    if out.code ~= 0 then
+      vim.schedule(function()
+        if state.shown == cell_id then
+          state.shown = nil
+        end
+      end)
+    end
+  end)
 end
 
 ---Show the cell under the cursor, when it is another cell than the one
@@ -213,7 +228,11 @@ local function follow_cursor(buf)
   end
 end
 
+---Stop the stream and any attach still trying; an attach checks the
+---generation it started in before it acts.
 local function stop(state)
+  state.generation = state.generation + 1
+  state.attaching = false
   if state.timer then
     state.timer:close()
     state.timer = nil
@@ -225,62 +244,111 @@ local function stop(state)
   end
 end
 
-local function attach(buf, state)
-  local host = host_record(state.server.pid)
-  if not host then
-    vim.notify('marimo follow: this server has no host record (marimo 0.26+ writes one)', vim.log.levels.WARN)
-    return
+---Find the notebook on its server and follow its cell order. A server that
+---<leader>tp has just started is in the registry a moment before it writes
+---its host record and answers, so a miss is tried again for as long as
+---config.preview waits for a server to start.
+---@param on_ready fun()?
+local function attach(buf, state, on_ready)
+  local preview = require 'config.preview'
+  stop(state)
+  local generation = state.generation
+  state.attaching = true
+  local waited = 0
+  local function current()
+    return buffers[buf] == state and state.on and state.generation == generation
   end
-  local path = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(buf))
-  find_notebook(host, path, function(id)
-    if buffers[buf] ~= state or not state.on then
+  local function fail(message)
+    state.attaching = false
+    vim.notify('marimo follow: ' .. message, vim.log.levels.WARN)
+  end
+  local try
+  local function retry(message)
+    if waited >= preview.MARIMO_START_TIMEOUT_MS then
+      return fail(message)
+    end
+    waited = waited + preview.MARIMO_POLL_MS
+    vim.defer_fn(try, preview.MARIMO_POLL_MS)
+  end
+  try = function()
+    if not current() then
       return
     end
-    if not id then
-      vim.notify('marimo follow: the server does not list this notebook', vim.log.levels.WARN)
-      return
+    if vim.uv.kill(state.server.pid, 0) ~= 0 then
+      return fail 'the server has stopped; <leader>tp starts one'
     end
-    local curl_args = {
-      '--header', 'Marimo-Attachment-Kind: editor',
-      '--header', 'Marimo-Attachment-Name: nvim follow',
-    }
-    local proc
-    proc = stream(host, ('/notebooks/%s/events?kinds=document'):format(id), curl_args, function(kind, data)
-      if state.proc ~= proc or kind ~= 'document' then
+    local host = host_record(state.server.pid)
+    if not host then
+      return retry 'the server wrote no host record'
+    end
+    find_notebook(host, state.path, function(id)
+      if not current() then
         return
       end
-      local ok, message = pcall(vim.json.decode, data)
-      local document = ok and type(message) == 'table' and message.document
-      if type(document) == 'table' and type(document.order) == 'table' then
-        state.order = document.order
-        follow_cursor(buf)
+      if not id then
+        return retry 'the server does not list this notebook'
       end
-    end, function()
-      -- A stream that ends by itself means its server stopped.
-      if state.proc == proc then
-        stop(state)
-        state.on = false
-        vim.notify('marimo follow: the server stopped', vim.log.levels.INFO)
+      local curl_args = {
+        '--header', 'Marimo-Attachment-Kind: editor',
+        '--header', 'Marimo-Attachment-Name: nvim follow',
+      }
+      local proc
+      proc = stream(host, ('/notebooks/%s/events?kinds=document'):format(id), curl_args, function(kind, data)
+        if state.proc ~= proc or kind ~= 'document' then
+          return
+        end
+        local ok, message = pcall(vim.json.decode, data)
+        local document = ok and type(message) == 'table' and message.document
+        if type(document) == 'table' and type(document.order) == 'table' then
+          state.order = document.order
+          follow_cursor(buf)
+        end
+      end, function()
+        -- curl ends when the server stops or refuses the stream.
+        if state.proc == proc then
+          stop(state)
+          state.on = false
+          vim.notify('marimo follow: lost the server; <leader>tp starts it again', vim.log.levels.INFO)
+        end
+      end)
+      state.proc, state.attaching = proc, false
+      if on_ready then
+        on_ready()
       end
     end)
-    state.proc = proc
-  end)
+  end
+  try()
 end
 
 ---Follow the cursor in `buf` on the page <leader>tp opened, `page` on
----`server` (an entry of marimo's server registry, with its pid).
+---`server` (an entry of marimo's server registry, with its pid and version).
 function M.start(buf, server, page)
-  if vim.fn.executable(WINDOW) == 0 then
+  if vim.fn.executable(WINDOW) == 0 or vim.fn.executable 'tabctl' == 0 or not vim.api.nvim_buf_is_loaded(buf) then
+    return
+  end
+  local version = vim.version.parse(server.version or '')
+  if version and vim.version.lt(version, HOST_PROTOCOL_SINCE) then
+    vim.notify(
+      ('marimo follow: needs marimo %s or later; this server runs %s'):format(HOST_PROTOCOL_SINCE, server.version),
+      vim.log.levels.INFO
+    )
     return
   end
   local state = buffers[buf]
   if state then
-    if state.on and state.page == page and state.server.pid == server.pid then
+    local same = state.page == page and state.server.pid == server.pid
+    if same and state.on and (state.proc or state.attaching) then
       return
     end
     stop(state)
   end
-  state = { server = server, page = page, on = true }
+  state = {
+    server = server,
+    page = page,
+    path = vim.uv.fs_realpath(vim.api.nvim_buf_get_name(buf)),
+    on = true,
+    generation = 0,
+  }
   buffers[buf] = state
   attach(buf, state)
 end
@@ -298,8 +366,9 @@ function M.toggle()
     vim.notify('marimo follow: off', vim.log.levels.INFO)
   else
     state.on = true
-    attach(buf, state)
-    vim.notify('marimo follow: on', vim.log.levels.INFO)
+    attach(buf, state, function()
+      vim.notify('marimo follow: on', vim.log.levels.INFO)
+    end)
   end
 end
 
