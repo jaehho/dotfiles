@@ -20,6 +20,8 @@ vim.keymap.set('t', '<Esc><Esc>', '<C-\\><C-n>', { desc = 'Exit terminal mode' }
 
 -- Unified preview toggle (typst/tex/markdown/marimo/python/html)
 vim.keymap.set('n', '<leader>tp', function() require('config.preview').toggle() end, { desc = '[T]oggle [P]review' })
+-- Off and on again for the marimo notebook <leader>tp opened (config.marimo_follow)
+vim.keymap.set('n', '<leader>tf', function() require('config.marimo_follow').toggle() end, { desc = '[T]oggle marimo [F]ollow' })
 
 -- Git worktrees of this repository, and the explorations their branches add
 vim.keymap.set('n', '<leader>gw', function() require('config.worktrees').pick() end, { desc = '[G]it [W]orktrees' })

@@ -188,6 +188,7 @@ local function find_marimo_workspace(src)
     if score > best_score then
       best_score = score
       best = {
+        pid = server.pid,
         host = server.host,
         port = server.port,
         base_url = server.base_url or '',
@@ -275,14 +276,15 @@ function M.toggle()
     vim.cmd 'MdKite toggle'
   elseif ft == 'python' then
     if is_marimo_notebook() then
-      local src = vim.api.nvim_buf_get_name(0)
+      local buf = vim.api.nvim_get_current_buf()
+      local src = vim.api.nvim_buf_get_name(buf)
       local root, dir = marimo_serve_dir(src)
 
       -- Any live server that serves this notebook, ours or one started in
       -- a terminal: open the notebook there. <leader>tp never stops one.
       local server = find_marimo_workspace(src)
       if server then
-        show_marimo(server, src)
+        require('config.marimo_follow').start(buf, server, show_marimo(server, src))
         vim.notify(('Opened in marimo workspace :%d'):format(server.port), vim.log.levels.INFO)
         return
       end
@@ -334,7 +336,7 @@ function M.toggle()
           starting[dir] = nil
         end
         if started then
-          show_marimo(started, src)
+          require('config.marimo_follow').start(buf, started, show_marimo(started, src))
           vim.notify(('Opened in marimo workspace :%d'):format(started.port), vim.log.levels.INFO)
         elseif waited >= MARIMO_START_TIMEOUT_MS then
           vim.notify(
