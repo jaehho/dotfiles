@@ -72,6 +72,7 @@ class NotifyStubs(unittest.TestCase):
     mic = ""
     tabctl = "exit 1"
     ssh_answer = ""
+    ssh_delay = 0
     hyprctl = "exit 1"
 
     def setUp(self):
@@ -126,6 +127,7 @@ class NotifyStubs(unittest.TestCase):
             f'n=$(ls "{self.calls}" | grep -c "^ssh-.*argv$")\n'
             f'printf "%s\\n" "$@" > "{self.calls}/ssh-$n.argv"\n'
             f'cat > "{self.calls}/ssh-$n.in"\n'
+            f"sleep {self.ssh_delay}\n"
             f"printf '%s' '{self.ssh_answer}'\n",
         )
         tmux_state = self.tmp / "tmux"
@@ -382,6 +384,23 @@ class TestShownOnLaptop(NotifyFromWonlab):
         self.assertIn("reason=focused", self.log())
         time.sleep(4)
         self.assertIsNone(self.sent(3, wait=0))
+
+
+class TestSlowLaptop(NotifyFromWonlab):
+    ssh_answer = "17"
+    ssh_delay = 2
+
+    def test_the_sessions_next_event_reaches_ome_after_its_wait(self):
+        """Answered from the phone while the laptop was slow to answer:
+        a wait that reached ome after its Stop would open again."""
+        self.hook(PERMISSION)
+        self.hook(FINISHED)
+
+        posts = self.posts(count=2, wait=10)
+        self.assertEqual(
+            [(post["hook_event_name"], post.get("laptop")) for post in posts],
+            [("Notification", "shown"), ("Stop", None)],
+        )
 
 
 class TestOnTheLaptop(NotifyStubs):

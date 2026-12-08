@@ -358,7 +358,7 @@ if [[ "${1:-}" == "watch-remote" ]]; then
     {
       flock 8
       if [[ "$reason" == pane-gone* ]]; then
-        rm -f "$base.ids" "$base.lock" "$base.run"
+        rm -f "$base.ids"
         exit 0
       fi
       [[ -s "$base.ids" ]] || exit 0
@@ -482,7 +482,10 @@ EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
 # which posts once the laptop answers), or seen, as the owner is looking at
 # the pane. ome pushes the wait to the phone unless the laptop showed it or
 # he is looking, and the laptop is unlocked, so a toast that fails falls
-# back to the phone. The others go at once.
+# back to the phone. The others go at once, except that they wait for the
+# session's Notification posts still pending (their marks, up to 30 s for
+# a hook that died with its mark): a Notification that reached ome after
+# the session's next prompt or Stop would open a wait already answered.
 # In the background with a 2 s timeout, so it never holds the hook; its
 # answer is ignored (inform-only).
 # The bearer token lives outside dotfiles, in each host's
@@ -508,14 +511,30 @@ post_to_ome() {
     -H 'Content-Type: application/json' --data-binary "$body" || true
 }
 LAPTOP="" POST_AT_EXIT=""
+POST_MARKS="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-notify"
+POST_SESSION=$(jq -r '.session_id // "" | gsub("[^A-Za-z0-9-]"; "")' <<<"$INPUT")
+POST_MARK="$POST_MARKS/post-$POST_SESSION.$$"
+post_notification() {
+  post_to_ome "$LAPTOP"
+  rm -f "$POST_MARK"
+}
 post_at_exit() {
-  [[ -z "$POST_AT_EXIT" ]] || (post_to_ome "$LAPTOP" &) >/dev/null 2>&1
+  [[ -z "$POST_AT_EXIT" ]] || (post_notification &) >/dev/null 2>&1
+}
+post_after_notifications() {
+  local _
+  for _ in {1..60}; do
+    compgen -G "$POST_MARKS/post-$POST_SESSION.*" >/dev/null || break
+    sleep 0.5
+  done
+  post_to_ome
 }
 case "$EVENT" in
   UserPromptSubmit|Stop|StopFailure)
-    (post_to_ome &) >/dev/null 2>&1
+    (post_after_notifications &) >/dev/null 2>&1
     ;;
   Notification)
+    { mkdir -p "$POST_MARKS" && : >"$POST_MARK"; } 2>/dev/null || true
     POST_AT_EXIT=1
     trap post_at_exit EXIT
     ;;
@@ -641,11 +660,12 @@ send_to_laptop() {
     | to_laptop) || id=""
   if [[ ! "$id" =~ ^[0-9]+$ ]]; then
     log "remote unsent event=$EVENT pane=${TMUX_TARGET:-none}"
-    [[ -z "$POST_AT_EXIT" ]] || post_to_ome
+    [[ -z "$POST_AT_EXIT" ]] || post_notification
     return 0
   fi
   log "remote send id=$id event=$EVENT pane=${TMUX_TARGET:-none}"
-  [[ -z "$POST_AT_EXIT" ]] || post_to_ome shown
+  LAPTOP=shown
+  [[ -z "$POST_AT_EXIT" ]] || post_notification
   if [[ -n "$TMUX_TARGET" ]]; then
     base=$(watch_base "$TMUX_TARGET" "$TMUX_SOCKET")
     { flock 8; printf '%s\n' "$id" >>"$base.ids"; } 8>>"$base.lock"
@@ -701,7 +721,7 @@ if recover_hypr; then
   esac
   [[ -n "$QUIET" ]] && log "quiet event=$EVENT reason=$QUIET"
 
-  NOTIF_ID=$(notify-send --print-id \
+  NOTIF_ID=$(timeout 5 notify-send --print-id \
     --app-name="Claude Code" \
     -u "${URGENCY:-normal}" \
     -t "$TOAST_MS" \
