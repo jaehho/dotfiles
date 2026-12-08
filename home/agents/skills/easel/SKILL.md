@@ -14,6 +14,7 @@ description: Reads, renders, checks and edits Easel reference boards (folders en
 ## Showing the user images
 
 - Use the board the project's `AGENTS.md` names; where it names none, ask which. Before each edit, check with `easel dump` that your frame is still there; if the board was saved or moved, find it among `easel boards` by your ids.
-- Put your items in a frame titled for your task, each an `add-image` with `link: true`, so that a new render of the file reaches the board, an `id` with a prefix of your own, and an `alt` that says what it shows and whether it waits for the user's verdict. Update the `alt` when he gives it.
+- Put your items in a frame titled for your task, each an `add-image` with `link: true`, so that a new render of the file reaches the board, an `id` with a prefix of your own, and an `alt` that says what it shows.
+- Ask for his verdict with `set ID review=to-review`. His review marks and notes come with each prompt (a hook runs `easel changes --hook`); between prompts, `easel changes BOARD` tells what he changed since your last look, and `--wait` waits for it. A note names the image pixels it lies on.
 - Leave the user's items alone: text items and pen lines on the board are his notes.
 - Open a board that isn't open with `easel open --background BOARD`: its tab goes behind the others and nothing comes up. A plain `easel open` raises the window, so never run it. Edits reach an open window by themselves, and a closed board takes in changed files when it opens.
