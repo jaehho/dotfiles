@@ -8,7 +8,7 @@
 # Focus mode (`notify.sh focus <window> <socket> <pane> [<host> <url>]`, run
 # by the bar's notification daemon on a click, Notifs.qml `hook`): focus that
 # source; for one of ome's alerts (a url), attach to its session's tmux
-# window on <host> over ssh, or open its page of ome.
+# window on <host> over ssh, or bring ome's tab forward (or open it).
 # Alert mode (`notify.sh alert <title> <body> <url> [<host> <target>]`, run by
 # ome's bridge, sessbridge notify, while the owner is here, ome#34): one of
 # ome's alerts as a toast with the same beep and quiet rules; prints its id.
@@ -200,7 +200,11 @@ if [[ "${1:-}" == "focus" ]]; then
       setsid -f kitty -e ssh -t "$host" tmux attach-session -t "$target" \
         </dev/null >/dev/null 2>&1
     elif [[ "$url" == https://* ]]; then
-      setsid -f xdg-open "$url" </dev/null >/dev/null 2>&1
+      # tabctl brings Firefox's open ome tab forward (it matches the address
+      # less its #fragment) rather than opening another; xdg-open when
+      # Firefox or tabctl's extension does not answer.
+      timeout 5 tabctl open "$url" </dev/null >/dev/null 2>&1 \
+        || setsid -f xdg-open "$url" </dev/null >/dev/null 2>&1
     fi
     exit 0
   fi

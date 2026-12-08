@@ -27,11 +27,14 @@ DETACHED_WAIT_S = 3
 class NotifyStubs(unittest.TestCase):
     """A home and stub desktop tools, each of which records its argv in
     `calls/<tool>`: notify-send prints `notify_id`, qs says whether Do
-    Not Disturb is on (`dnd`), pactl lists a capture stream while `mic`."""
+    Not Disturb is on (`dnd`), pactl lists a capture stream while `mic`,
+    and tabctl runs `tabctl` (by default it fails, as with Firefox
+    closed)."""
 
     notify_id = "17"
     dnd = "false"
     mic = ""
+    tabctl = "exit 1"
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -52,6 +55,7 @@ class NotifyStubs(unittest.TestCase):
             "ffplay": "true",
             "kitty": "true",
             "xdg-open": "true",
+            "tabctl": self.tabctl,
         }
         for tool, answer in answers.items():
             stub = stub_bin / tool
@@ -192,6 +196,17 @@ class TestClick(NotifyStubs):
 
         time.sleep(0.5)
         self.assertEqual(list(self.calls.iterdir()), [])
+
+
+class TestClickWithFirefox(NotifyStubs):
+    tabctl = "true"
+
+    def test_an_alert_brings_the_open_ome_tab_forward(self):
+        self.run_script("focus", "", "", "", "", URL)
+
+        self.assertEqual(self.called("tabctl"), ["open", URL])
+        time.sleep(0.5)
+        self.assertIsNone(self.called("xdg-open"))
 
 
 if __name__ == "__main__":
