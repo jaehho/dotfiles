@@ -431,7 +431,8 @@ class TestRemote(NotifyStubs):
         argv = self.called("notify-send")
         self.assertIn("--app-name=Claude Code", argv)
         self.assertIn("string:claude-host:wonlab", argv)
-        self.assertIn("string:claude-tmux:%5", argv)
+        self.assertIn("string:claude-host-tmux:%5", argv)
+        self.assertFalse([a for a in argv if a.startswith("string:claude-tmux:")])
         self.assertEqual(argv[-3:], ["--", "Claude finished", "Done."])
         self.assertIsNotNone(self.called("ffplay", wait=DETACHED_WAIT_S))
 
@@ -447,7 +448,7 @@ class TestRemote(NotifyStubs):
         self.remote(tmux="%5; rm -rf ~")
 
         argv = self.called("notify-send")
-        self.assertFalse([a for a in argv if a.startswith("string:claude-tmux")])
+        self.assertFalse([a for a in argv if "tmux" in a])
 
     def test_an_unknown_urgency_is_normal(self):
         self.remote(urgency="--help")

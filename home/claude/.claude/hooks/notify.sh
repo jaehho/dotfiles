@@ -374,10 +374,13 @@ fi
 # {close: [ids]}. The record keeps each toast this host was shown with the
 # daemon's bus name then, so a close reaches only those, and none once the
 # daemon has restarted and numbered other notifications from 1 again. The
-# beep and call rules are hook mode's. The body's markup characters are
-# escaped: the bar reads markup in a body, and a reply is plain text. An ssh
-# session may have no D-Bus address of its own; the session bus is found
-# from XDG_RUNTIME_DIR.
+# beep and call rules are hook mode's. The pane goes in a hint of its own,
+# claude-host-tmux: a bar whose Notifs.qml predates it (it reloads only on
+# a restart) passes claude-tmux to focus mode as a pane of the laptop's
+# tmux, and would select whatever pane there has that id. The body's
+# markup characters are escaped: the bar reads markup in a body, and a
+# reply is plain text. An ssh session may have no D-Bus address of its
+# own; the session bus is found from XDG_RUNTIME_DIR.
 if [[ "${1:-}" == "remote" ]]; then
   HOST="${2:-}"
   plain_word "$HOST" || exit 2
@@ -427,7 +430,7 @@ if [[ "${1:-}" == "remote" ]]; then
     -u "$URGENCY" \
     -t "$TOAST_MS" \
     -h "string:claude-host:$HOST" \
-    ${TARGET:+-h "string:claude-tmux:$TARGET"} \
+    ${TARGET:+-h "string:claude-host-tmux:$TARGET"} \
     -- "$TITLE" "$BODY" 2>/dev/null) || exit 1
   [[ "$NOTIF_ID" =~ ^[0-9]+$ ]] || exit 1
   OWNER=$(notif_owner)

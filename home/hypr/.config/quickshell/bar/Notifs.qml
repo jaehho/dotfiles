@@ -69,9 +69,12 @@ Singleton {
     function hook(e) {
         if (e.appName === "screenshot" && e.summary === "Screenshot saved")
             return [home + "/.local/bin/screenshot", "open", e.body];
-        // claude-host: a toast from a session on wonlab (notify.sh remote mode).
+        // A toast from a session on wonlab (notify.sh remote mode) names
+        // its host and its pane there.
+        if (e.appName === "Claude Code" && e.hints["claude-host"])
+            return [home + "/.claude/hooks/notify.sh", "focus", "", "", e.hints["claude-host-tmux"] ?? "", e.hints["claude-host"]];
         if (e.appName === "Claude Code" || e.appName === "fish")
-            return [home + "/.claude/hooks/notify.sh", "focus", e.hints["claude-window"] ?? "", e.hints["claude-tmux-socket"] ?? "", e.hints["claude-tmux"] ?? "", e.hints["claude-host"] ?? ""];
+            return [home + "/.claude/hooks/notify.sh", "focus", e.hints["claude-window"] ?? "", e.hints["claude-tmux-socket"] ?? "", e.hints["claude-tmux"] ?? ""];
         // ome's alerts while he is here (notify.sh alert mode, ome#34).
         if (e.appName === "ome")
             return [home + "/.claude/hooks/notify.sh", "focus", "", "", "", "", e.hints["ome-url"] ?? ""];
