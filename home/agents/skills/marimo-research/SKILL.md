@@ -1,6 +1,6 @@
 ---
 name: marimo-research
-description: Rules for writing or editing marimo notebooks used for scientific or data-science research (data collection, analysis, figures), where each notebook presents finished results to readers outside the project. Use whenever starting a new research question, or creating, restructuring, or editing a research marimo notebook, a project's notebooks/ folder, or a function in a package that notebooks import. Not for driving a live kernel (that is marimo-pair).
+description: Rules for writing or editing marimo notebooks used for scientific or data-science research (data collection, analysis, figures), where each notebook presents finished results to readers outside the project. Use whenever starting a new analysis or research question, or creating, restructuring, or editing a research marimo notebook, a project's notebooks/ folder, or a function in a package that notebooks import. Not for driving a live kernel (that is marimo-pair).
 ---
 
 # Research marimo notebooks
@@ -9,17 +9,17 @@ A notebook presents finished results to readers who know only what it shows, as 
 
 Project facts belong to the project: read its `AGENTS.md` and `.claude/rules/` first, and where they differ from this skill, follow the project.
 
-## A new question: explore, then build
+## A new analysis: explore, then build
 
-A new question starts as an exploration, not a notebook.
+A new analysis starts as an exploration, not a notebook.
 
-1. Explore in plain scripts in a dated folder, `explorations/YYYY-MM-DD-<slug>/`, as Noble (2009) dates a project's computational experiments (doi:10.1371/journal.pcbi.1000424). It holds the scripts, a `README.md` report, and the figures the report shows, committed on the question's topic branch. A script may import the package; nothing imports a script, and no exploration code moves into the package.
-2. Run it to complete results. The report gives the answer first, then every choice with the alternatives tried and what each changes, then the dead ends, so the build revisits each choice instead of inheriting the first cut. A bug the build finds is fixed in the exploration, and its report says what changed. When the folder merges follows the project's branch rules; once merged it is not edited, and a later look at the question is a new folder.
-3. Build the notebook a section at a time: write one section, show its rendered output, and wait for the user before the next, unless they ask for more at once. Restructure an existing notebook the same way. The answer under the question, and each section's reading of its result, are offered in the reply, drafted from the rendered output, and go into the notebook only when the user takes them.
+1. Explore in plain scripts in a dated folder, `explorations/YYYY-MM-DD-<slug>/`, as Noble (2009) dates a project's computational experiments (doi:10.1371/journal.pcbi.1000424). It holds the scripts, a `README.md` report, and the figures the report shows, committed on the analysis's topic branch. A script may import the package; nothing imports a script, and no exploration code moves into the package.
+2. Run it to complete results. The report gives the main result first, then every choice with the alternatives tried and what each changes, then the dead ends, so the build revisits each choice instead of inheriting the first cut. A bug the build finds is fixed in the exploration, and its report says what changed. When the folder merges follows the project's branch rules; once merged it is not edited, and a later look at it is a new folder.
+3. Build the notebook a section at a time: write one section, show its rendered output, and wait for the user before the next, unless they ask for more at once. Restructure an existing notebook the same way. The main result under the opening, and each section's reading of its result, are offered in the reply, drafted from the rendered output, and go into the notebook only when the user takes them.
 
 ## Layout
 
-Notebooks are grouped by analysis: an analysis's folder holds its main notebook, its data notebook and its children, and a child with children of its own gets a folder inside, so the path carries the lineage and a child's name does not repeat its parent's. The project names the files. One notebook per question and one question per notebook, without stage numbers; a notebook that grows long splits into child notebooks, and it becomes their index, as Rule et al. (2019) split long notebooks under an index notebook. Its title names its subject, as its file name does, and is not a question.
+Notebooks are grouped by analysis: an analysis's folder holds its main notebook, its data notebook and its children, and a child with children of its own gets a folder inside, so the path carries the lineage and a child's name does not repeat its parent's. The project names the files. One analysis per notebook and one notebook per analysis, without stage numbers; a notebook that grows long splits into child notebooks, and it becomes their index, as Rule et al. (2019) split long notebooks under an index notebook. Its title names its subject, as its file name does, and is not a question.
 
 Shared code is an installable package of regular Python modules, one per concern and named for it, never a catch-all `helpers`; its subpackages mirror the notebook folders. Notebooks import the package and never each other. Anything shared lives at the closest common parent of everything that uses it, and moves up when a user outside that folder appears: a function one notebook uses stays in that notebook and calls the package. A result that several notebooks compute with a shared function is shown once, by the main notebook of the folder that holds the function, which explains it; the others link there and show only the tables their own results rest on. Network fetches live in fetch modules, the only writers of data files, and loaders in separate modules of pure readers.
 
@@ -28,12 +28,12 @@ Shared code is an installable package of regular Python modules, one per concern
 - A step that takes more than about a minute runs outside the notebook: package code, run by a command (a make target, or the project's own CLI), writes its results to files, and the notebook reads them to show and explore. The command reruns the step when the code or data it read change. The notebook names the command, shows whether the results are current (or why not, or that a run is going), and offers a rerun: a `mo.ui.run_button` that starts the command in a separate process with a log, so the kernel stays free, while `mo.watch.file` on the results reads them again when the run writes them.
 - A cell that takes more than a few seconds, but not the minute that calls for such a step, wraps its slow part in `with mo.persistent_cache(name="..."):`, so reopening the notebook restores the result from disk instead of computing it again (`__marimo__/cache/` beside the notebook, or under `PYTHONPYCACHEPREFIX` when that is set; `marimo cache dir` prints it). The cache key covers the block's code, the cells above it, and the values of inputs marimo can hash by content (primitives, numeric arrays and containers of them); any other input, a frame with a string column included, is keyed by the code that made it, so pass a value a widget changes into the block as a primitive (a list of ids, the chosen names). The key never covers the source of imported modules: after changing a package function the block calls, rename the cache (or delete the folder `marimo cache dir` prints). A hit skips the block's side effects, so saving a figure or printing stays outside it. The cache folder is not committed.
 - The analysis's choices a reader may vary, its modes and its parameters, are widgets in one control panel in the sidebar (`mo.sidebar`), submitted together (`mo.ui.form`), so changing several reruns the notebook once; each widget's default is the named constant where the notebook introduces it, and the prose describes the results at the defaults. The results across the space a reader is likely to explore (every combination of the modes, each parameter over a few steps) are computed ahead by a slow step where a setting's computation takes more than a few seconds, and any other setting computes live and is kept by `mo.persistent_cache`; either way, a setting change redraws its figures. A section of its own tables the headline results across that space, one row per setting, as a multiverse analysis does (Steegen et al. 2016), so a reader compares settings without trying each.
-- Every notebook except a question notebook is a reference: present tense, no discussion of results.
+- Every notebook except an analysis notebook is a reference: present tense, no discussion of results.
 
 ## Data
 
 - A data notebook shows each data file its folder's notebooks use, once: the source as a link (the data release, the page, or the repository at its commit) with the file's name there; the raw table whole, with its schema, a large file as the table of its lazy scan; the call that makes the format the analysis uses, with its result; and the file's quirks. It is a reference and names none of the notebooks that use it.
-- A question notebook's Data section says in a sentence per source what it supplies to this question, linked to its section of the data notebook. It shows a raw table only for a file no data notebook covers, and a quirk of the data that bears on the result still gets its sentence there.
+- An analysis notebook's Data section says in a sentence per source what it supplies to this analysis, linked to its section of the data notebook. It shows a raw table only for a file no data notebook covers, and a quirk of the data that bears on the result still gets its sentence there.
 - A reader function returns a file as shipped, under the file's own column names. Each transform is a separate function named for what it makes; no function both reads and reshapes.
 - A fetched file keeps the name and folder path its source gives it.
 
@@ -51,9 +51,9 @@ How to write the function itself (parameters, names, returns, levels of abstract
 - Every cell hides its code (`hide_code=True`): the page shows text and outputs, and a reader who wants a cell's code opens it there; the code itself lives in the file and the package.
 - A cell with a display equation has braces, so keep it a raw `mo.md(r"...")` and put interpolated sentences in their own `mo.md(rf"...")` cell.
 
-## Question notebooks
+## Analysis notebooks
 
-For a question notebook (its question and answer, results sections, methods and data), read `references/question-notebook.md` before you write or restructure it.
+For an analysis notebook (its main result, results sections, methods and data), read `references/analysis-notebook.md` before you write or restructure it.
 
 ## Prose and names
 
