@@ -49,6 +49,11 @@ return {
       },
       servers = {
         bashls = {},
+        -- Off until Neovim wraps Copilot's ghost text: it draws a suggestion
+        -- that replaces text from the line's start as overlay virtual text,
+        -- which is cut at the window edge (neovim#42841, dotfiles#39).
+        -- Without this, mason-lspconfig still starts the installed server.
+        copilot = { enabled = false },
         marksman = {
           handlers = {
             ['textDocument/publishDiagnostics'] = function(err, result, ctx)

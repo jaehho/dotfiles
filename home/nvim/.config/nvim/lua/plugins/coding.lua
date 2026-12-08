@@ -125,9 +125,9 @@ return {
     end,
   },
 
-  { -- Off: qwen2.5-coder:7b on raider is too weak. copilot-native owns ghost
-    -- text. Endpoint notes if revived: wonlab:11434 (raider-ollama.service);
-    -- accept <A-A>, line <A-a>, cycle <A-]>/<A-[>, dismiss <A-e>.
+  { -- Off: qwen2.5-coder:7b on raider is too weak. Endpoint notes if revived:
+    -- wonlab:11434 (raider-ollama.service); accept <A-A>, line <A-a>, cycle
+    -- <A-]>/<A-[>, dismiss <A-e>.
     'milanglacier/minuet-ai.nvim',
     enabled = false,
     event = 'InsertEnter',
