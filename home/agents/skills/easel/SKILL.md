@@ -5,10 +5,10 @@ description: Reads, renders, checks and edits Easel reference boards (folders en
 
 # Easel boards
 
-Read the Use section of `~/projects/easel/README.md` first: item names, live edits and the `apply` ops are there, and `easel COMMAND --help` has the flags. Beyond them:
+`easel apply --help` lists the ops a batch takes and `easel COMMAND --help` each command's flags; read the Use section of `~/projects/easel/README.md` only for what they leave out. Beyond them:
 
-- Take sizes from `easel dump`: the renderer measures text, so never estimate a width. After a layout change, run `check`, then `render`, and Read the PNG before saying the layout looks right.
-- Make a layout one `easel apply BOARD ops.json --label "..."`, so the user takes it back with one Ctrl+Z. Say what you changed.
+- Take sizes from `easel dump` (`--frame ID` for one frame): the renderer measures text, so never estimate a width. After a layout change, run `check`, then `render --max-px 1600`, and Read the PNG before saying the layout looks right.
+- Make a layout one `easel apply BOARD ops.json --label "..."`, so the user takes it back with one Ctrl+Z, and read what it prints: the items it made and what `check` finds wrong with them. Say what you changed.
 - Change a board through the CLI, not by editing `board.json`: the CLI keeps ids, sizes and frames consistent.
 
 ## Showing the user images
