@@ -3,8 +3,10 @@
 A session on wonlab, which has no desktop, sends its Claude Code toasts to
 the laptop over ssh (hook mode's send_to_laptop): the laptop's forced
 command for that key runs `notify.sh remote wonlab`, which shows the toast
-and prints its id and its daemon's bus name, and a watcher on wonlab
-(watch-remote) closes it there once the pane is seen or gone. ome's bridge
+and prints its id, and one watcher per pane on wonlab (watch-remote) closes
+its toasts there once the pane is seen or gone. A Notification's post to
+ome says whether the laptop showed it (`laptop`), so ome sends the wait to
+the phone when it did not. ome's bridge
 (sessbridge notify, ome#34) runs `notify.sh alert TITLE BODY URL` while the
 owner is at the laptop, and takes the id it prints as proof the toast
 showed: anything else sends the alert to his phone. A click runs focus mode
@@ -13,6 +15,7 @@ tool, ssh and tmux are stubs, so a run never reaches the live screen,
 speaker, terminal or laptop.
 """
 
+import fcntl
 import json
 import os
 import shutil
@@ -30,6 +33,7 @@ URL = "https://ome.jaehho.com/#chat/12"
 DETACHED_WAIT_S = 3
 # A watcher looks at its pane every 3 s.
 WATCH_WAIT_S = 8
+NODE = os.uname().nodename
 PERMISSION = {
     "hook_event_name": "Notification",
     "notification_type": "permission_prompt",
@@ -55,16 +59,20 @@ class NotifyStubs(unittest.TestCase):
     `calls/<tool>`: notify-send prints `notify_id`, qs says whether Do
     Not Disturb is on (`dnd`), pactl lists a capture stream while `mic`,
     tabctl runs `tabctl` (by default it fails, as with Firefox closed),
-    and gdbus names the daemon `DAEMON`. ssh records each call's argv and
-    stdin in `calls/ssh-<n>` and prints `ssh_answer`; tmux answers
-    pane_state from `tmux/pane` (missing: the pane is gone), a session's
-    client flags from `tmux/clients`, and a pane's tty as /dev/null."""
+    hyprctl runs `hyprctl` (by default it fails, as on wonlab), gdbus
+    names the daemon as `daemon` says (`DAEMON`), and curl records each
+    post's body in `calls/posts` (anything else fails). ssh records each
+    call's argv and stdin in `calls/ssh-<n>` and prints `ssh_answer`;
+    tmux answers pane_state from `tmux/pane` (missing: the pane is gone),
+    a session's client flags from `tmux/clients`, and a pane's tty as
+    /dev/null. The home has ome's hook token."""
 
     notify_id = "17"
     dnd = "false"
     mic = ""
     tabctl = "exit 1"
     ssh_answer = ""
+    hyprctl = "exit 1"
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -74,6 +82,11 @@ class NotifyStubs(unittest.TestCase):
         self.calls.mkdir()
         (self.tmp / "tmux").mkdir()
         (self.tmp / "state").mkdir()
+        token = self.tmp / "home" / ".config" / "ome" / "session-hook.token"
+        token.parent.mkdir(parents=True)
+        token.write_text("a token\n")
+        self.daemon = self.tmp / "daemon"
+        self.daemon.write_text(DAEMON)
         stub_bin = self.tmp / "bin"
         stub_bin.mkdir()
         answers = {
@@ -82,8 +95,7 @@ class NotifyStubs(unittest.TestCase):
             ),
             "qs": f"echo {self.dnd}",
             "pactl": f"echo '{self.mic}'" if self.mic else "true",
-            "curl": "exit 1",
-            "hyprctl": "exit 1",
+            "hyprctl": self.hyprctl,
             "ffplay": "true",
             "kitty": "true",
             "xdg-open": "true",
@@ -98,7 +110,16 @@ class NotifyStubs(unittest.TestCase):
             stub_bin / "gdbus",
             f'printf "%s\\n" "$@" >> "{self.calls}/gdbus"\n'
             'case "$*" in *GetNameOwner*) '
-            f"echo \"('{DAEMON}',)\" ;; esac\n",
+            f'echo "(\'$(cat "{self.daemon}")\',)" ;; esac\n',
+        )
+        self.write_stub(
+            stub_bin / "curl",
+            '[ "$1" = -q ] || exit 1\n'
+            'while [ $# -gt 1 ]; do\n'
+            '  [ "$1" = --data-binary ] && '
+            f'printf "%s\\n" "$2" >> "{self.calls}/posts"\n'
+            "  shift\n"
+            "done\n",
         )
         self.write_stub(
             stub_bin / "ssh",
@@ -177,6 +198,18 @@ class NotifyStubs(unittest.TestCase):
             return None
         return argv, json.loads((self.calls / f"ssh-{n}.in").read_text())
 
+    def posts(self, *, count=1, wait=DETACHED_WAIT_S):
+        """The bodies posted to ome, once there are `count`."""
+        record = self.calls / "posts"
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            if record.exists() and len(record.read_text().splitlines()) >= count:
+                break
+            time.sleep(0.05)
+        if not record.exists():
+            return []
+        return [json.loads(line) for line in record.read_text().splitlines()]
+
     def log(self):
         path = self.tmp / "state" / "claude-notify.log"
         return path.read_text() if path.exists() else ""
@@ -192,6 +225,29 @@ class NotifyFromWonlab(NotifyStubs):
         key.parent.mkdir(parents=True)
         key.write_text("a key\n")
         self.set_pane(HIDDEN)
+        self.addCleanup(self.stop_watchers)
+
+    def stop_watchers(self):
+        """End every pane watcher before the stubs go, as one left
+        running would reach the real tmux and ssh: the pane goes, and
+        each watcher lets go of its lock as it exits."""
+        time.sleep(0.5)
+        self.set_pane(None)
+        deadline = time.monotonic() + WATCH_WAIT_S
+        for run in (self.tmp / "run" / "claude-notify").glob("watch-*.run"):
+            try:
+                lock = run.open("a")
+            except FileNotFoundError:
+                continue
+            with lock:
+                while True:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() > deadline:
+                            raise AssertionError(f"{run} still runs") from None
+                        time.sleep(0.1)
 
     def hook(self, event):
         return self.run_script(stdin=json.dumps(event))
@@ -211,6 +267,9 @@ class TestSendToLaptop(NotifyFromWonlab):
                 "-o",
                 "ConnectTimeout=5",
                 "omnibook-notify",
+                ".claude/hooks/notify.sh",
+                "remote",
+                NODE,
             ],
         )
         self.assertEqual(
@@ -270,17 +329,36 @@ class TestSendToLaptop(NotifyFromWonlab):
         self.assertIn("bell event=Stop pane=%5", self.log())
 
 
-class TestNoKey(NotifyStubs):
-    def test_without_the_key_nothing_is_sent(self):
-        self.set_pane(HIDDEN)
+class TestWhatOmeHears(NotifyFromWonlab):
+    def test_a_wait_the_laptop_did_not_show_says_nothing_of_it(self):
+        self.hook(PERMISSION)
 
-        self.run_script(stdin=json.dumps(PERMISSION))
+        [post] = self.posts()
+        self.assertEqual(post["hook_event_name"], "Notification")
+        self.assertNotIn("laptop", post)
 
-        self.assertIsNone(self.sent(wait=1))
+    def test_a_wait_he_is_looking_at_says_seen(self):
+        self.set_pane(SHOWN, FOCUSED)
+
+        self.hook(PERMISSION)
+
+        self.assertEqual(self.posts()[0]["laptop"], "seen")
+
+    def test_a_finished_turn_posts_at_once(self):
+        self.hook(FINISHED)
+
+        [post] = self.posts()
+        self.assertEqual(post["hook_event_name"], "Stop")
+        self.assertNotIn("laptop", post)
 
 
 class TestShownOnLaptop(NotifyFromWonlab):
-    ssh_answer = f"17 {DAEMON}"
+    ssh_answer = "17"
+
+    def test_a_wait_the_laptop_showed_says_shown(self):
+        self.hook(PERMISSION)
+
+        self.assertEqual(self.posts()[0]["laptop"], "shown")
 
     def test_the_toast_closes_once_its_pane_is_gone(self):
         self.hook(FINISHED)
@@ -289,21 +367,54 @@ class TestShownOnLaptop(NotifyFromWonlab):
         self.set_pane(None)
 
         _, closing = self.sent(1, wait=WATCH_WAIT_S)
-        self.assertEqual(closing, {"close": 17, "owner": DAEMON})
+        self.assertEqual(closing, {"close": [17]})
         self.assertIn("reason=pane-gone", self.log())
 
+    def test_one_watcher_closes_a_panes_toasts_once_he_looks(self):
+        self.hook(FINISHED)
+        self.hook(PERMISSION)
+        self.assertIsNotNone(self.sent(1))
 
-class TestWatchRemote(NotifyStubs):
-    def test_a_pane_he_looks_at_closes_its_toast(self):
         self.set_pane(SHOWN, FOCUSED)
 
-        done = self.run_script(
-            "watch-remote", "17", DAEMON, "%5", str(self.socket)
-        )
-
-        self.assertEqual(done.returncode, 0)
-        self.assertEqual(self.sent()[1], {"close": 17, "owner": DAEMON})
+        _, closing = self.sent(2, wait=WATCH_WAIT_S)
+        self.assertEqual(closing, {"close": [17, 17]})
         self.assertIn("reason=focused", self.log())
+        time.sleep(4)
+        self.assertIsNone(self.sent(3, wait=0))
+
+
+class TestOnTheLaptop(NotifyStubs):
+    """Hook mode on the laptop, with its compositor answering."""
+
+    hyprctl = "echo []"
+
+    def test_a_wait_shown_here_says_shown(self):
+        self.set_pane(HIDDEN)
+
+        self.run_script(stdin=json.dumps(PERMISSION))
+
+        self.assertIn("--app-name=Claude Code", self.called("notify-send"))
+        self.assertEqual(self.posts()[0]["laptop"], "shown")
+        self.assertIsNone(self.sent(wait=0))
+
+
+class TestNoCompositorNoKey(NotifyStubs):
+    """Hook mode on the laptop while its compositor does not answer."""
+
+    def test_the_toast_goes_through_the_terminal(self):
+        osc = self.tmp / "home" / ".local" / "bin" / "notify"
+        osc.parent.mkdir(parents=True)
+        self.write_stub(osc, f'printf "%s\\n" "$@" > "{self.calls}/osc"\n')
+
+        self.run_script(stdin=json.dumps(PERMISSION))
+
+        self.assertEqual(
+            self.called("osc", wait=DETACHED_WAIT_S),
+            ["Permission needed", "Claude needs your permission to use Bash"],
+        )
+        self.assertNotIn("laptop", self.posts()[0])
+        self.assertIsNone(self.sent(wait=0))
 
 
 class TestRemote(NotifyStubs):
@@ -316,9 +427,7 @@ class TestRemote(NotifyStubs):
     def test_a_toast_from_wonlab_shows_as_claude_codes(self):
         done = self.remote(tmux="%5")
 
-        self.assertEqual(
-            (done.returncode, done.stdout), (0, f"17 {DAEMON}\n")
-        )
+        self.assertEqual((done.returncode, done.stdout), (0, "17\n"))
         argv = self.called("notify-send")
         self.assertIn("--app-name=Claude Code", argv)
         self.assertIn("string:claude-host:wonlab", argv)
@@ -352,26 +461,49 @@ class TestRemote(NotifyStubs):
         self.assertNotEqual(done.returncode, 0)
         self.assertIsNone(self.called("notify-send"))
 
-    def test_close_closes_the_toast_while_its_daemon_runs(self):
-        done = self.run_script(
-            "remote", "wonlab", stdin=json.dumps({"close": 17, "owner": DAEMON})
+    def close(self, *ids):
+        return self.run_script(
+            "remote", "wonlab", stdin=json.dumps({"close": list(ids)})
         )
+
+    def closed(self):
+        gdbus = self.called("gdbus") or []
+        return [
+            int(gdbus[i + 1])
+            for i, arg in enumerate(gdbus)
+            if arg == "org.freedesktop.Notifications.CloseNotification"
+        ]
+
+    def test_close_closes_a_toast_it_showed(self):
+        self.remote()
+
+        done = self.close(17)
 
         self.assertEqual(done.returncode, 0)
-        gdbus = self.called("gdbus")
-        self.assertIn("org.freedesktop.Notifications.CloseNotification", gdbus)
-        self.assertEqual(gdbus[-1], "17")
-        self.assertIsNone(self.called("notify-send"))
+        self.assertEqual(self.closed(), [17])
+
+    def test_close_leaves_a_notification_it_did_not_show(self):
+        self.remote()
+
+        self.close(18)
+
+        self.assertEqual(self.closed(), [])
+
+    def test_a_toast_closes_once(self):
+        self.remote()
+        self.close(17)
+
+        self.close(17)
+
+        self.assertEqual(self.closed(), [17])
 
     def test_close_after_the_daemon_restarted_closes_nothing(self):
-        self.run_script(
-            "remote", "wonlab", stdin=json.dumps({"close": 17, "owner": ":1.9"})
-        )
+        self.remote()
+        self.daemon.write_text(":1.9")
 
-        self.assertNotIn(
-            "org.freedesktop.Notifications.CloseNotification",
-            self.called("gdbus"),
-        )
+        self.close(17)
+
+        self.assertEqual(self.closed(), [])
 
 
 class TestRemoteUnderDnd(NotifyStubs):
