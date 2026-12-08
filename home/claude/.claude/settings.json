@@ -100,7 +100,7 @@
           },
           {
             "type": "command",
-            "command": "EASEL_NO_REBUILD=1 ~/.local/bin/easel changes --hook",
+            "command": "test -x ~/.local/bin/easel || exit 0; EASEL_NO_REBUILD=1 exec ~/.local/bin/easel changes --hook",
             "timeout": 5
           }
         ]
