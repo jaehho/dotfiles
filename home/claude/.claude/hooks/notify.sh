@@ -2,18 +2,24 @@
 # Claude Code notifications.
 #
 # Hook mode (stdin JSON): Stop, StopFailure and Notification -> notify-send,
-# with source window/tmux pane carried as hints; Notification,
-# UserPromptSubmit, Stop and StopFailure also go to ome's /hooks/session
-# (post_to_ome), when its token is there.
-# Focus mode (`notify.sh focus <window> <socket> <pane> [<host> <url>]`, run
+# with source window/tmux pane carried as hints; on a host with no desktop
+# (wonlab), the same toast goes to the laptop over ssh (send_to_laptop).
+# Notification, UserPromptSubmit, Stop and StopFailure also go to ome's
+# /hooks/session (post_to_ome), when its token is there.
+# Focus mode (`notify.sh focus <window> <socket> <pane> [<host> [<url>]]`, run
 # by the bar's notification daemon on a click, Notifs.qml `hook`): focus that
-# source; for one of ome's alerts (a url), attach to its session's tmux
-# window on <host> over ssh, or bring ome's tab forward (or open it).
-# Alert mode (`notify.sh alert <title> <body> <url> [<host> <target>]`, run by
-# ome's bridge, sessbridge notify, while the owner is here, ome#34): one of
-# ome's alerts as a toast with the same beep and quiet rules; prints its id.
+# source; for a toast from another host, attach to its pane's tmux window on
+# <host> over ssh; for one of ome's alerts (a url), bring ome's tab forward
+# (or open it).
+# Remote mode (`notify.sh remote <host>`, the laptop's forced command for
+# <host>'s key): show a toast send_to_laptop sent from <host>, or close one.
+# Alert mode (`notify.sh alert <title> <body> <url>`, run by ome's bridge,
+# sessbridge notify, while the owner is here, ome#34): one of ome's alerts as
+# a toast with the same beep and quiet rules; prints its id.
 # Watch mode (`notify.sh watch ...`, started detached by hook mode): close
-# one notification once its source is seen or gone.
+# one notification once its source is seen or gone. Watch-remote mode
+# (`notify.sh watch-remote ...`, started by send_to_laptop) does that on
+# the host with no desktop for its toast on the laptop.
 #
 # Click path is the daemon's hook, not notify-send --action. That keeps
 # notify-send fire-and-forget: no FIFO and no action waiter.
@@ -126,6 +132,23 @@ pane_state() {
   esac
 }
 
+# Whether a client with focus shows the tmux session that holds pane, which
+# is how a host with no desktop (wonlab) tells that the owner is looking at
+# it. kitty reports its window's focus to the program inside it, through
+# ssh too, as tmux asks it to (focus-events on). tmux counts a client as
+# focused from the moment it attaches or changes session until its
+# terminal reports otherwise, so only kitty's clients count: a terminal
+# that never reports, as on the phone, would count as looking forever.
+session_focused() {
+  local pane="$1" socket="${2:-}" session
+  session=$(tmux ${socket:+-S "$socket"} display-message -t "$pane" \
+    -p '#{session_id}' 2>/dev/null) || return 1
+  [[ -n "$session" ]] || return 1
+  tmux ${socket:+-S "$socket"} list-clients -t "$session" \
+    -F '#{client_termname} #{client_flags}' 2>/dev/null \
+    | grep -q '^xterm-kitty .*\bfocused\b'
+}
+
 # Unique bus name of the notification daemon. A daemon restart drops
 # every toast and numbers new ones from 1 again, so a watcher must not
 # close an id once the owner has changed.
@@ -178,11 +201,24 @@ away() {
       >/dev/null 2>&1
 }
 
-# A tmux host or target from one of ome's alerts, which a remote shell reads:
+# A host or tmux target from another machine, which a remote shell reads:
 # no spaces or shell characters, and no leading dash, which ssh or tmux would
-# take for an option (sessbridge's TMUX_PLACE_WORD).
+# take for an option.
 plain_word() {
   [[ "${1:-}" =~ ^[A-Za-z0-9_.:%@=+][A-Za-z0-9_.:%@=+-]*$ ]]
+}
+
+# The laptop, for a host with no desktop (wonlab): ssh with that host's own
+# key, which omnibook's authorized_keys lets run only remote mode, naming
+# this host (restrict, from=, command="$HOME/.claude/hooks/notify.sh remote
+# wonlab"). `Host omnibook-notify` in this host's ~/.ssh/config names the
+# key and the laptop's address, which stay out of dotfiles. The ssh connect
+# limit is the one ome's bridge uses; the whole call gives up well after
+# remote mode's own limits (5 s for notify-send, a second per quiet check).
+NOTIFY_KEY="$HOME/.ssh/claude_notify"
+to_laptop() {
+  timeout 20 ssh -T -o BatchMode=yes -o ConnectTimeout=5 omnibook-notify \
+    2>/dev/null
 }
 
 # ── Focus mode: the daemon's hook on a click ─────────────────────────────────
@@ -193,13 +229,18 @@ if [[ "${1:-}" == "focus" ]]; then
   host=$(unquote "${5:-}")
   url=$(unquote "${6:-}")
 
-  # One of ome's alerts (alert mode): its session's tmux window on another
-  # host, in a new kitty, else its page of ome in the browser.
-  if [[ -n "$url" ]]; then
+  # A toast from a session on another host (remote mode): its pane's tmux
+  # window there, in a new kitty.
+  if [[ -n "$host" ]]; then
     if plain_word "$host" && plain_word "$target"; then
       setsid -f kitty -e ssh -t "$host" tmux attach-session -t "$target" \
         </dev/null >/dev/null 2>&1
-    elif [[ "$url" == https://* ]]; then
+    fi
+    exit 0
+  fi
+  # One of ome's alerts (alert mode): its page of ome in the browser.
+  if [[ -n "$url" ]]; then
+    if [[ "$url" == https://* ]]; then
       # tabctl brings Firefox's open ome tab forward (it matches the address
       # less its #fragment) rather than opening another; xdg-open when
       # Firefox or tabctl's extension does not answer.
@@ -275,17 +316,97 @@ if [[ "${1:-}" == "watch" ]]; then
   exit 0
 fi
 
+# ── Watch-remote mode: close a toast on the laptop once its pane is seen ────
+# Runs on the host with no desktop, which alone can see its panes: seen is
+# shown (pane_state) to a client with focus (session_focused). The laptop
+# keeps the toast if its daemon has restarted since (remote mode), so this
+# needs no daemon check of its own. A laptop that sleeps through the close
+# keeps the toast too.
+if [[ "${1:-}" == "watch-remote" ]]; then
+  id="$2" owner="$3" pane="$4" socket="$5"
+  start=$SECONDS
+  while sleep 3; do
+    case "$(pane_state "$pane" "$socket")" in
+      gone) reason=pane-gone ;;
+      shown) session_focused "$pane" "$socket" || continue
+        reason=focused ;;
+      *) continue ;;
+    esac
+    jq -nc --argjson id "$id" --arg owner "$owner" '{close: $id, owner: $owner}' \
+      | to_laptop >/dev/null || reason="$reason-unsent"
+    log "remote close id=$id pane=$pane reason=$reason after=$((SECONDS - start))s"
+    exit 0
+  done
+  exit 0
+fi
+
+# ── Remote mode: a toast from a session on another host (send_to_laptop) ───
+# The forced command of that host's key, which names the host. stdin is one
+# JSON object: a toast, {title, body, urgency, tmux: the pane id a click
+# attaches to there}, whose id and daemon bus name this prints for the
+# sender's watcher, or {close: id, owner: that bus name}, which closes it
+# unless the daemon has restarted since. The beep and call rules are hook
+# mode's. The body's markup characters are escaped: the bar reads markup
+# in a body, and a reply is plain text. An ssh session has no D-Bus
+# address of its own; the session bus is found from XDG_RUNTIME_DIR.
+if [[ "${1:-}" == "remote" ]]; then
+  HOST="${2:-}"
+  plain_word "$HOST" || exit 2
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  INPUT=$(head -c 65536)
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$INPUT" || exit 2
+  CLOSE=$(jq -r '.close | numbers | tostring' <<<"$INPUT")
+  if [[ -n "$CLOSE" ]]; then
+    [[ "$CLOSE" =~ ^[0-9]+$ ]] || exit 2
+    OWNER=$(jq -r '.owner | strings' <<<"$INPUT")
+    if [[ -n "$OWNER" && "$(notif_owner)" == "$OWNER" ]]; then
+      gdbus call --session \
+        --dest org.freedesktop.Notifications \
+        --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.CloseNotification \
+        "$CLOSE" >/dev/null 2>&1 || true
+      log "remote close id=$CLOSE host=$HOST"
+    else
+      log "remote drop id=$CLOSE host=$HOST reason=daemon-restarted"
+    fi
+    exit 0
+  fi
+  TITLE=$(jq -r '.title | strings' <<<"$INPUT")
+  BODY=$(jq -r '.body | strings | gsub("&"; "&amp;") | gsub("<"; "&lt;")
+    | gsub(">"; "&gt;")' <<<"$INPUT")
+  URGENCY=$(jq -r '.urgency | strings' <<<"$INPUT")
+  TARGET=$(jq -r '.tmux | strings' <<<"$INPUT")
+  [[ -n "$TITLE" ]] || exit 2
+  [[ "$URGENCY" =~ ^(low|normal|critical)$ ]] || URGENCY=normal
+  plain_word "$TARGET" || TARGET=""
+  QUIET=$(quiet_reason) || QUIET=""
+  case "$QUIET" in
+    "") play_sound ;;
+    mic) BODY="Open the session to read it." ;;
+  esac
+  NOTIF_ID=$(timeout 5 notify-send --print-id \
+    --app-name="Claude Code" \
+    -u "$URGENCY" \
+    -t "$TOAST_MS" \
+    -h "string:claude-host:$HOST" \
+    ${TARGET:+-h "string:claude-tmux:$TARGET"} \
+    -- "$TITLE" "$BODY" 2>/dev/null) || exit 1
+  log "remote id=$NOTIF_ID host=$HOST pane=${TARGET:-none} quiet=${QUIET:-none}"
+  printf '%s %s\n' "$NOTIF_ID" "$(notif_owner)"
+  exit 0
+fi
+
 # ── Alert mode: one of ome's alerts, from its bridge (ome#34) ───────────────
 # The bridge runs this only while the screen is unlocked, the one sign ome
 # takes that the owner is here; `away` still quiets the beep, as it does a
 # Claude Code toast's. In a call the title goes
 # too: ome's titles name a mail's sender and subject. The click goes to focus
-# mode through the bar's hook for app name ome, with the hints below. The bridge
+# mode through the bar's hook for app name ome, with the url hint. The bridge
 # takes the printed id as proof the toast showed; without one, ome pushes
 # the alert to the phone instead, so a notify-send that hangs is cut off
 # well inside the bridge's own limit, before it can show the toast late.
 if [[ "${1:-}" == "alert" ]]; then
-  TITLE="${2:-}" BODY="${3:-}" URL="${4:-}" HOST="${5:-}" TARGET="${6:-}"
+  TITLE="${2:-}" BODY="${3:-}" URL="${4:-}"
   QUIET=$(quiet_reason) || QUIET=""
   case "$QUIET" in
     "") play_sound ;;
@@ -296,10 +417,8 @@ if [[ "${1:-}" == "alert" ]]; then
     -u normal \
     -t "$TOAST_MS" \
     -h "string:ome-url:$URL" \
-    ${HOST:+-h "string:ome-host:$HOST"} \
-    ${TARGET:+-h "string:ome-tmux:$TARGET"} \
     -- "$TITLE" "$BODY" 2>/dev/null) || exit 1
-  log "alert id=$NOTIF_ID host=${HOST:-none} quiet=${QUIET:-none}"
+  log "alert id=$NOTIF_ID quiet=${QUIET:-none}"
   printf '%s\n' "$NOTIF_ID"
   exit 0
 fi
@@ -431,21 +550,54 @@ source_focused() {
 # pane in the window you are on is already on screen, and tmux flags nothing
 # for it. A session no client shows gets only the toast: nobody would see a bell.
 ring_source_window() {
-  local addr="${1:-}" target="${2:-}" socket="${3:-}" tty
+  local addr="${1:-}" target="${2:-}" socket="${3:-}"
   [[ -n "$addr" && -n "$target" ]] || return 1
   [[ "$(active_window)" == "$addr" ]] || return 1
+  ring_pane_bell "$target" "$socket"
+}
+
+ring_pane_bell() {
+  local target="$1" socket="${2:-}" tty
   tty=$(tmux ${socket:+-S "$socket"} display-message -t "$target" \
     -p '#{?session_attached,#{pane_tty},}' 2>/dev/null) || return 1
   [[ -c "$tty" && -w "$tty" ]] || return 1
   printf '\a' >"$tty"
 }
 
+# ── To the laptop: the toast of a host with no desktop (wonlab) ─────────────
+# In the background, as the ssh call can take seconds. Without this host's
+# key nothing is sent. Remote mode on the laptop shows the toast with the
+# beep and quiet rules there, and prints its id and daemon, for the watcher
+# that closes it once this pane is seen or gone (watch-remote). The tmux
+# place a click attaches to is this pane's id, as for a toast here; the
+# click runs a plain `tmux` over ssh, so it goes only for a pane of this
+# host's default tmux server.
+send_to_laptop() {
+  local place="" answer id owner
+  [[ -r "$NOTIFY_KEY" ]] || return 0
+  [[ "$TMUX_SOCKET" == "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/default" ]] \
+    && place="$TMUX_TARGET"
+  answer=$(jq -nc --arg title "$TITLE" --arg body "$BODY" \
+    --arg urgency "${URGENCY:-normal}" --arg tmux "$place" \
+    '{title: $title, body: $body, urgency: $urgency, tmux: $tmux}' \
+    | to_laptop) || answer=""
+  read -r id owner <<<"$answer" || true
+  if [[ ! "${id:-}" =~ ^[0-9]+$ ]]; then
+    log "remote unsent event=$EVENT pane=${TMUX_TARGET:-none}"
+    return 0
+  fi
+  log "remote send id=$id event=$EVENT pane=${TMUX_TARGET:-none}"
+  if [[ -n "$TMUX_TARGET" && -n "${owner:-}" ]]; then
+    setsid "${BASH_SOURCE[0]}" watch-remote "$id" "$owner" "$TMUX_TARGET" \
+      "$TMUX_SOCKET" </dev/null &>/dev/null &
+  fi
+}
+
 # ── Dispatch ──────────────────────────────────────────────────────────────────
-# Desktop: notify-send when a live Hyprland is reachable; OSC 99 otherwise
-# (a remote host such as wonlab has none). SSH_CONNECTION is not a signal:
-# a pane or claude started while tmux was attached over ssh keeps it for
-# life, and every notification from it then went out as a kitty OSC 99 toast
-# with no source hint and no focus action.
+# Desktop: notify-send when a live Hyprland is reachable; otherwise (a host
+# such as wonlab has none) the laptop shows it (send_to_laptop).
+# SSH_CONNECTION is not a signal: a pane or claude started while tmux was
+# attached over ssh keeps it for life.
 _runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
   for _sock in "$_runtime"/wayland-*; do
@@ -453,18 +605,19 @@ if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
   done
 fi
 
+TMUX_SOCKET="${TMUX:-}"
+TMUX_SOCKET="${TMUX_SOCKET%%,*}"
+# The pane id (%N), never session:window.pane: renumber-windows shifts
+# indexes when a window closes, so an index target ends up naming
+# another window or, once missing, the current pane.
+TMUX_TARGET=""
+if [[ "${TMUX_PANE:-}" == %* \
+      && "$(pane_state "$TMUX_PANE" "$TMUX_SOCKET")" != gone ]]; then
+  TMUX_TARGET="$TMUX_PANE"
+fi
+
 if recover_hypr; then
   WINDOW_ADDR=$(resolve_window_address) || true
-  TMUX_SOCKET="${TMUX:-}"
-  TMUX_SOCKET="${TMUX_SOCKET%%,*}"
-  # The pane id (%N), never session:window.pane: renumber-windows shifts
-  # indexes when a window closes, so an index target ends up naming
-  # another window or, once missing, the current pane.
-  TMUX_TARGET=""
-  if [[ "${TMUX_PANE:-}" == %* \
-        && "$(pane_state "$TMUX_PANE" "$TMUX_SOCKET")" != gone ]]; then
-    TMUX_TARGET="$TMUX_PANE"
-  fi
 
   # Already on the source pane: no toast, no sound, no panel entry.
   if source_focused "${WINDOW_ADDR:-}" "$TMUX_TARGET" "$TMUX_SOCKET"; then
@@ -505,11 +658,21 @@ if recover_hypr; then
     log "send id=${NOTIF_ID:-none} event=$EVENT pane=${TMUX_TARGET:-none} unwatched addr=${WINDOW_ADDR:-none} owner=${OWNER:-none}"
   fi
 else
-  # SSH/remote: kitty OSC 99 desktop notification. Clicking focuses the kitty
-  # window; we deliberately do NOT auto-switch tmux. The only available trigger
-  # would be a global client-focus-in hook, but that fires on any unrelated
-  # refocus (not just the notification click) and can yank a different session.
-  "$HOME/.local/bin/notify" "$TITLE" "$BODY" &
+  # Seen and rung as above, with a kitty client's focus in place of the
+  # focused window (session_focused).
+  if [[ -n "$TMUX_TARGET" \
+        && "$(pane_state "$TMUX_TARGET" "$TMUX_SOCKET")" == shown ]] \
+      && session_focused "$TMUX_TARGET" "$TMUX_SOCKET"; then
+    log "skip event=$EVENT pane=$TMUX_TARGET reason=focused"
+    exit 0
+  fi
+  if [[ "$EVENT" == Stop || "$EVENT" == StopFailure ]] \
+      && [[ -n "$TMUX_TARGET" ]] \
+      && session_focused "$TMUX_TARGET" "$TMUX_SOCKET" \
+      && ring_pane_bell "$TMUX_TARGET" "$TMUX_SOCKET"; then
+    log "bell event=$EVENT pane=$TMUX_TARGET"
+  fi
+  (send_to_laptop &) >/dev/null 2>&1
 fi
 
 exit 0
