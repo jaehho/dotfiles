@@ -179,9 +179,10 @@ away() {
 }
 
 # A tmux host or target from one of ome's alerts, which a remote shell reads:
-# no spaces or shell characters (sessbridge's TMUX_PLACE_WORD).
+# no spaces or shell characters, and no leading dash, which ssh or tmux would
+# take for an option (sessbridge's TMUX_PLACE_WORD).
 plain_word() {
-  [[ "${1:-}" =~ ^[A-Za-z0-9_.:%@=+-]+$ ]]
+  [[ "${1:-}" =~ ^[A-Za-z0-9_.:%@=+][A-Za-z0-9_.:%@=+-]*$ ]]
 }
 
 # ── Focus mode: the daemon's hook on a click ─────────────────────────────────
@@ -272,18 +273,20 @@ fi
 
 # ── Alert mode: one of ome's alerts, from its bridge (ome#34) ───────────────
 # The bridge reads that the owner is here (screen unlocked, recent input)
-# before it runs this, so `away` never quiets it. The click goes to focus
-# mode through the bar's hook for app name ome, with the hints below. The
-# bridge takes the printed id as proof the toast showed; without one, ome
-# pushes the alert to the phone instead.
+# before it runs this, so `away` never quiets it. In a call the title goes
+# too: ome's titles name a mail's sender and subject. The click goes to focus
+# mode through the bar's hook for app name ome, with the hints below. The bridge
+# takes the printed id as proof the toast showed; without one, ome pushes
+# the alert to the phone instead, so a notify-send that hangs is cut off
+# well inside the bridge's own limit, before it can show the toast late.
 if [[ "${1:-}" == "alert" ]]; then
   TITLE="${2:-}" BODY="${3:-}" URL="${4:-}" HOST="${5:-}" TARGET="${6:-}"
   QUIET=$(quiet_reason) || QUIET=""
   case "$QUIET" in
     "") play_sound ;;
-    mic) BODY="Open ome to read it." ;;
+    mic) TITLE="ome" BODY="Open ome to read it." ;;
   esac
-  NOTIF_ID=$(notify-send --print-id \
+  NOTIF_ID=$(timeout 5 notify-send --print-id \
     --app-name=ome \
     -u normal \
     -t "$TOAST_MS" \

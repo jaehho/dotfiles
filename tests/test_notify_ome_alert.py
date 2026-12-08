@@ -132,8 +132,8 @@ class TestAlertUnderDnd(NotifyStubs):
 class TestAlertInACall(NotifyStubs):
     mic = "42\tzoom"
 
-    def test_a_call_hides_the_text_and_the_beep(self):
-        self.run_script("alert", "ome", "my secret reply", URL)
+    def test_a_call_hides_the_title_the_text_and_the_beep(self):
+        self.run_script("alert", "Ann: salary", "my secret reply", URL)
 
         self.assertEqual(
             self.called("notify-send")[-2:], ["ome", "Open ome to read it."]
@@ -152,7 +152,7 @@ class TestAlertNotShown(NotifyStubs):
 
 class TestClick(NotifyStubs):
     def test_a_sessions_alert_attaches_to_its_tmux_window(self):
-        self.run_script("focus", "", "", "ome:ome-night", "wonlab", URL)
+        self.run_script("focus", "", "", "=ome:5", "wonlab", URL)
 
         self.assertEqual(
             self.called("kitty", wait=DETACHED_WAIT_S),
@@ -164,7 +164,7 @@ class TestClick(NotifyStubs):
                 "tmux",
                 "attach-session",
                 "-t",
-                "ome:ome-night",
+                "=ome:5",
             ],
         )
         self.assertIsNone(self.called("xdg-open"))
@@ -177,6 +177,12 @@ class TestClick(NotifyStubs):
 
     def test_a_place_a_shell_would_split_opens_the_page_instead(self):
         self.run_script("focus", "", "", "ome:a b; rm -rf ~", "wonlab", URL)
+
+        self.assertEqual(self.called("xdg-open", wait=DETACHED_WAIT_S), [URL])
+        self.assertIsNone(self.called("kitty"))
+
+    def test_a_host_that_reads_as_an_ssh_option_opens_the_page_instead(self):
+        self.run_script("focus", "", "", "=a:1", "-oProxyCommand=x", URL)
 
         self.assertEqual(self.called("xdg-open", wait=DETACHED_WAIT_S), [URL])
         self.assertIsNone(self.called("kitty"))
