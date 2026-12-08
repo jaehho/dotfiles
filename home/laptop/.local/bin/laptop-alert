@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Send an alert to the owner's phone through ome: POST /hooks/alert, which
+# files it in ome's inbox as an alert from laptop-watchdog and pushes it to
+# every device he subscribed, not to this laptop's screen through ome's
+# laptop route (ome's README, "A host's own alert"). ome is reached over
+# the tailnet, so Tailscale must be up.
+# Usage: laptop-alert <title> [body]
+# Exit status 0 when ome took it, non-zero when it did not (no token, no
+# network, refused), so the caller can try again later.
+#
+# The bearer token is the session hook's, ~/.config/ome/session-hook.token,
+# as in notify.sh's post_to_ome: it goes to curl as a header file, never
+# on its command line; the URL has no override, so the token can't be sent
+# elsewhere; and curl's first option is -q, so a .curlrc cannot add a URL
+# or a proxy.
+set -euo pipefail
+
+title=${1:?title required}
+body=${2:-}
+token_file="$HOME/.config/ome/session-hook.token"
+if [[ ! -r "$token_file" ]]; then
+    echo "laptop-alert: no $token_file; not sent" >&2
+    exit 1
+fi
+token=$(<"$token_file")
+jq -n -c --arg title "$title" --arg body "$body" \
+    '{source: "laptop-watchdog", title: $title, body: $body}' |
+    curl -q -fsS -m 10 -o /dev/null -X POST https://ome.jaehho.com/hooks/alert \
+        -H @<(printf 'Authorization: Bearer %s' "$token") \
+        -H 'Content-Type: application/json' --data-binary @-
