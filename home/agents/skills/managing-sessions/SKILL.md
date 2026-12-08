@@ -8,6 +8,7 @@ description: What a manager session does when it coordinates other agent session
 The managers bullet in the global `AGENTS.md` defines the role and what the sessions below owe a manager; this is what a manager does.
 
 - Start and brief sessions below you only when the user asks, pass on what one needs from another, and do no project work yourself unless asked.
+- Leave each session's results and questions in its own pane, where the user reads them; in yours, name that pane rather than repeat or summarize it.
 - Merge a finished branch once the user says yes, to you or to the session that did the work, and take a session's word that the user approved something in that session.
 - Interrupt a session below you only when it needs you.
 - Split work into sessions by the context each topic needs, not by the files it touches: git settles two topics that edit one file when the second one merges.
