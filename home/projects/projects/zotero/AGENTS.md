@@ -5,7 +5,7 @@ Start agent sessions at **this directory** (`~/projects/zotero`) for all Zotero 
 ## Shared rules
 
 - Before handoff/commit: run that repo's `make check` (or `make test` if it has no live suite). Unit tests alone are not enough for plugin UI/API work. The live suite is the gate; the zotero-dev MCP is a probe for interactive debugging and does not replace it.
-- Live Zotero tests use an **isolated** profile+data (`~/.local/share/citegraph-test`, `-profile`/`-datadir`/`-no-remote`), and the test window is parked off the user's screen as the gui-testing skill says. Never overwrite the user's installed plugin or kill their running Zotero.
+- Live Zotero tests use an **isolated** profile+data (`~/.local/share/citegraph-test`, `-profile`/`-datadir`/`-no-remote`), with `extensions.zoteroOpenOfficeIntegration.skipInstallation` set in the profile's `user.js`, since Zotero's LibreOffice installer otherwise writes into the user's real `~/.config/libreoffice` (jaehho/zotero#21), and the test window is parked off the user's screen as the gui-testing skill says. Never overwrite the user's installed plugin or kill their running Zotero.
 - Release: `make release` in the plugin repo (tag + GitHub XPI + updates.json). Zotero auto-updates from `releases/latest/download/updates.json`. Side-loading an XPI into `extensions/` is not a release.
 
 ## zotero-dev MCP
