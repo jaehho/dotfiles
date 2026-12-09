@@ -4,8 +4,8 @@
 # hook's stdout, lazygit waits on pipe EOF and stays on "committing".
 # Claude Code's commits are not mine to paste: it sets CLAUDECODE.
 # The type is named because wl-copy guesses one for piped input, and
-# xdg-mime calls about one short hash in 150 a COFF object, which GUI
-# apps then can't paste (#116).
+# xdg-mime calls a short hash that starts with 2b (one in 256) a COFF
+# object, which GUI apps then can't paste (#116).
 [ -n "$CLAUDECODE" ] && exit 0
 commit_hash=$(git rev-parse --short HEAD)
 if command -v wl-copy >/dev/null 2>&1; then
