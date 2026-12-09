@@ -120,6 +120,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("udiskie --smart-tray")
     hl.exec_cmd("tailscale systray --theme dark")  -- dark: white dots on a black tile, like the bar
     hl.exec_cmd("steno gui --background")          -- meeting listener
+    hl.exec_cmd("steno listen --shadow")           -- steno#46 step 1: records nothing, traces its decisions beside the window's
     hl.exec_cmd("asst-gtk --background")           -- tasks (~/projects/asst)
     hl.exec_cmd("nextcloud --background")
     -- Bitwarden: Firefox face unlock and the SSH agent. Its "Start automatically
