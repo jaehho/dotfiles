@@ -30,6 +30,7 @@ The order matters because each pass costs more to render than the one before: a 
 - Keep one scene and give each keyframe's transition a section: `self.next_section("lobula-pins")`. `self.next_section("intro", skip_animations=True)` builds a finished keyframe's state without rendering it, so a render covers only the transitions being worked on.
 - When a player steps through keyframes, a transition holds no still time at its end: the player holds the keyframe until the next key press.
 - `--save_sections` also writes a clip per section; take each file's name from the `video` field of the sections JSON.
+- Change a caption by a transform that keeps the words the two captions share, moving them to their new places, only where part of the sentence changes, so the viewer sees what stays and what changes; elsewhere, which is most changes, fade the old caption out and then the new one in. `Transform` on `Text` morphs every glyph and `TransformMatchingShapes` pairs single glyphs, so letters fly between words: match whole words.
 - Render at `-ql` until the motion is right.
 
 ### Stepping through keyframes
