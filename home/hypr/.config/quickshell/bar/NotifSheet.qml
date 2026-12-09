@@ -5,6 +5,11 @@ pragma ComponentBehavior: Bound
 // newest first; an empty sheet says so. NotifCenter places it on a
 // screen; it is an Item of its own so a harness can draw it.
 //
+// Notifications of one group (Notifs.groupKey) fold into their newest
+// card while there are two or more, and the group sits where its newest
+// would. Unfolded, its cards follow one another under a head with its
+// name; each open of the center starts with every group folded.
+//
 // The keyboard is native, not a Hyprland submap: `keyHelp` lists the
 // keys, and `?` shows that list in place of the cards (KeyTable.qml).
 // Super alone says `superPressed`: any Super chord closes the
@@ -24,6 +29,56 @@ Sheet {
     property real gAt: 0
     // `y` copied the selected notification a moment ago.
     property bool copied: false
+    // The unfolded groups, by key, as {key: true}.
+    property var unfolded: ({})
+
+    // The list's rows: a card each, {key, entry, group: {key, entries},
+    // stack, head, joined}. A group of one, or a folded group, is one
+    // row, its newest card with `stack` more under it; an unfolded group
+    // is a row per card, `head` on the first and `joined` on all but the
+    // last.
+    readonly property var rows: {
+        const groups = [];
+        const byKey = {};
+        for (const e of Notifs.list) {
+            const known = e.group !== "" ? byKey[e.group] : undefined;
+            if (known) {
+                known.entries.push(e);
+                continue;
+            }
+            const group = {
+                key: e.group,
+                entries: [e]
+            };
+            groups.push(group);
+            if (e.group !== "")
+                byKey[e.group] = group;
+        }
+        const rows = [];
+        for (const group of groups) {
+            const many = group.entries.length > 1;
+            const shown = many && !sheet.unfolded[group.key] ? group.entries.slice(0, 1) : group.entries;
+            shown.forEach((e, i) => rows.push({
+                    key: `n${e.uid}`,
+                    entry: e,
+                    group: group,
+                    stack: group.entries.length - shown.length,
+                    head: many && shown.length > 1 && i === 0,
+                    joined: i < shown.length - 1
+                }));
+        }
+        return rows;
+    }
+
+    // The selection, as its row's key, so it stays on its card while
+    // rows come and go above it. `selectedEntry`, `selectedGroup` and
+    // `lastIndex` say where it was, for when its row goes.
+    property string selectedKey: ""
+    property var selectedEntry: null
+    property string selectedGroup: ""
+    property int lastIndex: 0
+    readonly property int current: rows.findIndex(r => r.key === sheet.selectedKey)
+    readonly property var selectedRow: current >= 0 ? rows[current] : null
 
     // What Keys.onPressed does, for the `?` view; keep the two in step.
     readonly property var keyHelp: [
@@ -34,6 +89,14 @@ Sheet {
         {
             keys: [["K"], ["↑"], ["Ctrl", "P"]],
             label: "Select the previous"
+        },
+        {
+            keys: [["L"], ["→"]],
+            label: "Unfold its group"
+        },
+        {
+            keys: [["H"], ["←"]],
+            label: "Fold its group"
         },
         {
             keys: [["G", "G"], ["Home"]],
@@ -54,6 +117,10 @@ Sheet {
         {
             keys: [["X"], ["D"], ["Delete"]],
             label: "Dismiss it"
+        },
+        {
+            keys: [["Shift", "X"]],
+            label: "Dismiss its group"
         },
         {
             keys: [["Shift", "C"]],
@@ -85,24 +152,96 @@ Sheet {
     onOpenChanged: {
         if (open) {
             keyTable.shown = false;
-            list.currentIndex = Notifs.count > 0 ? 0 : -1;
+            unfolded = {};
+            select(0);
         }
+    }
+
+    // The selected row went. Its card folded into its group: the
+    // group's row takes the selection. It was dismissed: the row now in
+    // its place does, kept inside its group while the group lasts, so x
+    // goes down a folded group card by card.
+    onRowsChanged: {
+        const index = rows.findIndex(r => r.key === selectedKey);
+        if (index >= 0) {
+            lastIndex = index;
+            return;
+        }
+        if (selectedKey === "")
+            return;
+        const folded = rows.findIndex(r => r.group.entries.includes(selectedEntry));
+        if (folded >= 0) {
+            select(folded);
+            return;
+        }
+        const first = selectedGroup === "" ? -1 : rows.findIndex(r => r.group.key === selectedGroup);
+        if (first < 0) {
+            select(lastIndex);
+            return;
+        }
+        let last = first;
+        while (last + 1 < rows.length && rows[last + 1].group.key === selectedGroup)
+            last++;
+        select(Math.max(first, Math.min(last, lastIndex)));
+    }
+
+    onCurrentChanged: {
+        if (current >= 0)
+            list.positionViewAtIndex(current, ListView.Contain);
+    }
+
+    // Select a row by its place, kept inside the list.
+    function select(index) {
+        if (rows.length === 0) {
+            selectedKey = "";
+            selectedEntry = null;
+            selectedGroup = "";
+            return;
+        }
+        const r = rows[Math.max(0, Math.min(rows.length - 1, index))];
+        selectedKey = r.key;
+        selectedEntry = r.entry;
+        selectedGroup = r.group.key;
+        lastIndex = rows.indexOf(r);
+    }
+
+    // Fold or unfold a group. A selected card that folds away hands the
+    // selection to its group's row (onRowsChanged).
+    function setFolded(group, fold) {
+        if (!group || group.entries.length < 2)
+            return;
+        const next = Object.assign({}, unfolded);
+        if (fold)
+            delete next[group.key];
+        else
+            next[group.key] = true;
+        unfolded = next;
     }
 
     // Activate a button of the selected notification by its place.
     function press(index) {
-        const card = list.currentItem;
-        if (!card || index >= card.buttons.length)
+        if (!selectedRow || index >= selectedRow.entry.buttons.length)
             return;
-        Notifs.activate(card.entry, card.buttons[index].id);
+        Notifs.activate(selectedRow.entry, selectedRow.entry.buttons[index].id);
     }
 
     function copy() {
-        if (!list.currentItem)
+        if (!selectedRow)
             return;
-        Notifs.copy(list.currentItem.entry);
+        Notifs.copy(selectedRow.entry);
         sheet.copied = true;
         copiedFor.restart();
+    }
+
+    // Dismiss every card of a group. The selection, if it was in the
+    // group, then takes the row in the group's place, not the place the
+    // group's last card reached as the cards above it went.
+    function dismissGroup(group) {
+        const index = selectedRow?.group === group ? current : -1;
+        for (const e of group.entries.slice())
+            Notifs.dismiss(e);
+        if (index >= 0)
+            select(index);
     }
 
     Timer {
@@ -117,35 +256,42 @@ Sheet {
             return;
         }
         const ctrl = event.modifiers & Qt.ControlModifier;
-        const last = Notifs.count - 1;
+        const shift = event.modifiers & Qt.ShiftModifier;
         const key = event.key;
         if (keyTable.take(event, false))
             return;
         if (key === Qt.Key_Down || key === Qt.Key_J || (ctrl && key === Qt.Key_N))
-            list.currentIndex = Math.min(last, list.currentIndex + 1);
+            sheet.select(current + 1);
         else if (key === Qt.Key_Up || key === Qt.Key_K || (ctrl && key === Qt.Key_P))
-            list.currentIndex = Math.max(0, list.currentIndex - 1);
+            sheet.select(current - 1);
+        else if (key === Qt.Key_Right || key === Qt.Key_L)
+            sheet.setFolded(selectedRow?.group, false);
+        else if (key === Qt.Key_Left || key === Qt.Key_H)
+            sheet.setFolded(selectedRow?.group, true);
         else if (key === Qt.Key_Home)
-            list.currentIndex = Math.min(0, last);
-        else if (key === Qt.Key_End || (key === Qt.Key_G && event.modifiers & Qt.ShiftModifier))
-            list.currentIndex = last;
+            sheet.select(0);
+        else if (key === Qt.Key_End || (key === Qt.Key_G && shift))
+            sheet.select(rows.length - 1);
         else if (key === Qt.Key_G) {
             if (Date.now() - gAt < 1000) {
-                list.currentIndex = Math.min(0, last);
+                sheet.select(0);
                 gAt = 0;
             } else
                 gAt = Date.now();
         } else if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-            if (list.currentItem)
-                Notifs.activate(list.currentItem.entry, "default");
+            if (selectedRow)
+                Notifs.activate(selectedRow.entry, "default");
             sheet.closeRequested();
-        } else if (key === Qt.Key_C && event.modifiers & Qt.ShiftModifier) {
+        } else if (key === Qt.Key_C && shift) {
             Notifs.clear();
         } else if (key === Qt.Key_Y) {
             sheet.copy();
+        } else if (key === Qt.Key_X && shift) {
+            if (selectedRow)
+                sheet.dismissGroup(selectedRow.group);
         } else if (key === Qt.Key_X || key === Qt.Key_D || key === Qt.Key_Delete) {
-            if (list.currentItem)
-                Notifs.dismiss(list.currentItem.entry);
+            if (selectedRow)
+                Notifs.dismiss(selectedRow.entry);
         } else if (key === Qt.Key_Less || key === Qt.Key_Comma)
             sheet.press(0);
         else if (key === Qt.Key_Greater || key === Qt.Key_Period)
@@ -246,31 +392,32 @@ Sheet {
             Layout.preferredHeight: contentHeight
             visible: Notifs.count > 0 && !keyTable.shown
             clip: true
-            spacing: Theme.space.sm
             boundsBehavior: Flickable.StopAtBounds
             highlightFollowsCurrentItem: false
             keyNavigationEnabled: false
             currentIndex: -1
 
             model: ScriptModel {
-                values: Notifs.list
+                values: sheet.rows
+                objectProp: "key"
             }
 
-            // The list shrinks under the selection: keep it on a row.
-            onCountChanged: {
-                if (currentIndex >= count)
-                    currentIndex = count - 1;
-            }
-            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-
+            // The cards of an unfolded group sit closer together than
+            // the groups do, so the group reads as one.
             delegate: NotifCard {
                 required property var modelData
                 required property int index
 
                 width: list.width
-                entry: modelData
-                selected: sheet.open && index === list.currentIndex
+                gap: index === list.count - 1 ? 0 : modelData?.joined ? Theme.space.xs : Theme.space.sm
+                entry: modelData.entry
+                stack: modelData?.stack ?? 0
+                heads: modelData?.head ? modelData.group.entries.length : 0
+                selected: sheet.open && modelData?.key === sheet.selectedKey
                 keys: selected
+                onUnfold: sheet.setFolded(modelData.group, false)
+                onFold: sheet.setFolded(modelData.group, true)
+                onClearGroup: sheet.dismissGroup(modelData.group)
             }
 
             add: Transition {

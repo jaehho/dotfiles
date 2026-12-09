@@ -25,6 +25,8 @@ Singleton {
 
     // Entries, newest first.
     property var list: []
+    // The last entry's `uid`.
+    property int serial: 0
     readonly property var popups: list.filter(e => e.popup)
     readonly property int count: list.length
     property alias dnd: persist.dnd
@@ -79,6 +81,15 @@ Singleton {
         if (e.appName === "ome")
             return [home + "/.claude/hooks/notify.sh", "focus", "", "", "", "", e.hints["ome-url"] ?? ""];
         return null;
+    }
+
+    // Which group the center folds an entry into: its app, named by the
+    // desktop entry it gives, else by its app name, as swaync grouped. A
+    // critical one stays on its own, so it is never folded out of sight.
+    function groupKey(e) {
+        if (e.critical)
+            return "";
+        return e.hints["desktop-entry"] || e.appName;
     }
 
     // A one-time code in a message about one, for a Copy action.
@@ -200,7 +211,8 @@ Singleton {
                 return;
             n.tracked = true;
             const e = entry.createObject(notifs, {
-                n: n
+                n: n,
+                uid: ++notifs.serial
             });
             // A reload hands the old notifications back; they already
             // popped up once.
@@ -248,6 +260,9 @@ Singleton {
         id: e
 
         required property Notification n
+        // Never reused, unlike the server's ids: the center keys its rows
+        // by it.
+        required property int uid
         property date time: new Date()
         property bool popup: false
         // A pointer over its popup holds the timer.
@@ -272,6 +287,15 @@ Singleton {
         property int progress: -1
 
         readonly property bool critical: urgency === NotificationUrgency.Critical || notifs.forcedCritical(e)
+        readonly property string group: notifs.groupKey(e)
+        // The buttons: the sender's actions, then Copy for a one-time
+        // code.
+        readonly property var buttons: actions.concat(otp !== "" ? [
+                {
+                    id: "otp",
+                    text: `Copy ${otp}`
+                }
+            ] : [])
 
         function sync() {
             appName = n.appName;
