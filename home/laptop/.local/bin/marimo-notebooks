@@ -7,8 +7,10 @@
 # TABCTL_INSTANCE set, so `tabctl --instance marimo-notebooks` reaches
 # this window and not the main Firefox (tabctl's README, "More than one
 # Firefox"). A URL goes to the tab already showing that notebook (same
-# server and ?file=) or to a new tab, and the window comes forward; the
-# window starts first when it is not running.
+# server and ?file=), else to a new tab in the window of that server
+# (`localhost` and 127.0.0.1 alike), else to a new window, so a window
+# holds one server's notebooks; that window comes forward. Firefox starts
+# first when it is not running.
 set -euo pipefail
 
 name=marimo-notebooks
@@ -18,6 +20,9 @@ tabctl_checkout="${TABCTL_SRC:-$HOME/projects/tabctl}"
 # The tabctl extension connects a second or so after Firefox starts.
 connect_tries=20
 connect_wait_s=0.25
+# Firefox retitles the window a moment after tabctl answers.
+retitle_tries=10
+retitle_wait_s=0.05
 
 # Firefox links lock to "IP:+PID" while it runs on the profile; a crash
 # leaves the link behind, so the PID must still be Firefox.
@@ -28,8 +33,25 @@ running() {
     [[ $(readlink "/proc/$pid/exe" 2>/dev/null) == */firefox ]]
 }
 
+# focus_window [PREFACE]: the window whose title starts with PREFACE,
+# which tabctl's open --window-per-origin gives the window it used, else
+# the first window of the class (Hyprland's class: selector takes the
+# first match, so with more than one window it cannot tell them apart).
 focus_window() {
-    hyprctl dispatch "hl.dsp.focus({ window = \"class:^($name)\$\" })" >/dev/null || true
+    local preface=${1-} selector="class:^($name)\$" address try
+    if [ -n "$preface" ]; then
+        for ((try = 1; try <= retitle_tries; try++)); do
+            address=$(hyprctl clients -j | jq -r --arg class "$name" --arg preface "$preface" \
+                'first(.[] | select(.class == $class and (.title | startswith($preface)))).address // empty') ||
+                address=
+            if [ -n "$address" ]; then
+                selector="address:$address"
+                break
+            fi
+            sleep "$retitle_wait_s"
+        done
+    fi
+    hyprctl dispatch "hl.dsp.focus({ window = \"$selector\" })" >/dev/null || true
 }
 
 # The signed release that tabctl's updates.json names last, as the main
@@ -55,14 +77,16 @@ print(last["update_link"], last["update_hash"].removeprefix("sha256:"))
 }
 
 if running; then
+    preface=
     if [ $# -gt 0 ]; then
         for ((try = 1; ; try++)); do
-            tabctl --instance "$name" open "$1" --match-param file >/dev/null && break
+            opened=$(tabctl --instance "$name" open "$1" --match-param file --window-per-origin --json) && break
             ((try < connect_tries)) || exit 1
             sleep "$connect_wait_s"
         done
+        preface=$(jq -r '.titlePreface // empty' <<<"$opened")
     fi
-    focus_window
+    focus_window "$preface"
     exit
 fi
 
