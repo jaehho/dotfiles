@@ -1,6 +1,6 @@
 # Desktop app contract
 
-What the apps in `~/projects` share at their edges, so they work together and a new one starts from known answers. It applies in full to steno, asst, wallhelper, battery-log and reel, and to keylog, aw-watchers and dash where a section fits. It covers behavior at the boundaries: names, how apps call each other, running in the background, install, and dev safety. Each app picks its own language and toolkit.
+What the apps in `~/projects` share at their edges, so they work together and a new one starts from known answers. It applies in full to steno, asst, wallhelper and battery-log, and to keylog, aw-watchers and dash where a section fits. It covers behavior at the boundaries: names, how apps call each other, running in the background, install, and dev safety. Each app picks its own language and toolkit.
 
 An app that departs from a rule here has a gap. Track it as an issue in that app and close the gaps one app at a time. When a rule changes, change it here and open an issue in each app it leaves behind.
 

@@ -177,12 +177,7 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
 -- ~/Media layout (wallhelper-fetch.service sets WALLHELPER_DIR itself)
-hl.env("REEL_LIB", "/home/jaeho/Media/trips")
 hl.env("WALLHELPER_DIR", "/home/jaeho/Media/wallpapers")
-
--- reel's trips are in nextcloud:Trips, not its default nextcloud:Reels; without
--- this, reel reads every trip's cloud as missing
-hl.env("REEL_REMOTE", "nextcloud:Trips")
 
 -----------------------
 ----- PERMISSIONS -----
