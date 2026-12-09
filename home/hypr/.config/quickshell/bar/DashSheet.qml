@@ -1,7 +1,8 @@
 // The dash panel's sheet (#83), on the shell base (#89): SESSIONS, LLM,
 // TASKS and MARKET as cards 8px apart. It never scrolls
-// (.claude/rules/dash-panel.md); content taller than the sheet is cut
-// off at the bottom, and the bar's log says so.
+// (.claude/rules/dash-panel.md): SESSIONS gets the height the others
+// leave, and content still taller than the sheet is cut off at the
+// bottom, and the bar's log says so.
 //
 // A click that opens something from a card (a session, tmux's tree, a
 // usage page, asst, the IBKR portal) runs it and asks to close.
@@ -57,25 +58,32 @@ Sheet {
             DashSessions {
                 Layout.fillWidth: true
                 feed: sheet.feed
+                room: sheet.room - others.implicitHeight - cards.spacing
                 onLaunch: (url, cmd) => sheet.launch(url, cmd)
             }
 
-            DashLlm {
+            ColumnLayout {
+                id: others
                 Layout.fillWidth: true
-                feed: sheet.feed
-                onLaunch: (url, cmd) => sheet.launch(url, cmd)
-            }
+                spacing: cards.spacing
 
-            DashTasks {
-                Layout.fillWidth: true
-                feed: sheet.feed
-                onLaunch: (url, cmd) => sheet.launch(url, cmd)
-            }
+                DashLlm {
+                    Layout.fillWidth: true
+                    feed: sheet.feed
+                    onLaunch: (url, cmd) => sheet.launch(url, cmd)
+                }
 
-            DashMarket {
-                Layout.fillWidth: true
-                feed: sheet.feed
-                onLaunch: (url, cmd) => sheet.launch(url, cmd)
+                DashTasks {
+                    Layout.fillWidth: true
+                    feed: sheet.feed
+                    onLaunch: (url, cmd) => sheet.launch(url, cmd)
+                }
+
+                DashMarket {
+                    Layout.fillWidth: true
+                    feed: sheet.feed
+                    onLaunch: (url, cmd) => sheet.launch(url, cmd)
+                }
             }
         }
     }

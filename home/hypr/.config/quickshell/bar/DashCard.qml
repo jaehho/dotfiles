@@ -26,6 +26,10 @@ Rectangle {
     property var cmd: null
     default property alias content: inner.data
 
+    // Its height without the rows, for a card that fits its rows to the
+    // room it is given (DashSessions).
+    readonly property real frame: Theme.space.md * 2 + heading.implicitHeight + outer.spacing
+
     signal launch(string url, var cmd)
 
     implicitHeight: outer.implicitHeight + Theme.space.md * 2
@@ -45,6 +49,7 @@ Rectangle {
         spacing: Theme.space.sm
 
         RowLayout {
+            id: heading
             Layout.fillWidth: true
             spacing: Theme.space.sm
 

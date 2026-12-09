@@ -1,9 +1,11 @@
-// The SESSIONS card: the live Claude Code sessions, one row each and
-// six at most, waiting ones first (they need you). Waiting is red, with
-// what it waits for in place of the project, and its clock turns red
-// too after 10 min, so a stuck session is not mistaken for one that only
-// just asked. A row focuses its kitty and tmux pane (dash-focus-session);
-// the card opens tmux's session tree.
+// The SESSIONS card: the live Claude Code sessions, one row each,
+// waiting ones first (they need you); all of them, unless the other
+// cards leave too little room, and then the rest fold into "…and N
+// more". Waiting is red, with what it waits for in place of the
+// project, and its clock turns red too after 10 min, so a stuck session
+// is not mistaken for one that only just asked. A row focuses its kitty
+// and tmux pane (dash-focus-session); the card opens tmux's session
+// tree.
 //
 // On the shell base (#89): a status dot, the session's name and project
 // in Mono (identifiers), its status in words, how long in Mono.
@@ -16,9 +18,17 @@ DashCard {
 
     required property var feed
 
-    // The panel never scrolls (.claude/rules/dash-panel.md): this cap is
-    // the card's share of the height.
-    readonly property int cap: 6
+    // The height the other cards leave this one (DashSheet). The panel
+    // never scrolls (.claude/rules/dash-panel.md), so the rows that don't
+    // fit in it fold into the "…and N more" line.
+    property real room: Infinity
+    readonly property int cap: {
+        const space = card.room - card.frame;
+        const step = probe.implicitHeight + list.spacing;
+        if (card.items.length * step - list.spacing <= space)
+            return card.items.length;
+        return Math.max(0, Math.floor((space - moreLine.Layout.topMargin - moreLine.implicitHeight) / step));
+    }
     readonly property var sess: feed.board ? feed.board.sessions : null
     readonly property var items: {
         const all = sess && sess.items ? sess.items : [];
@@ -49,8 +59,15 @@ DashCard {
     dimmed: feed.boardDown
 
     ColumnLayout {
+        id: list
         Layout.fillWidth: true
         spacing: 2
+
+        // A row's height for `cap`; hidden, it takes no room.
+        DashRow {
+            id: probe
+            visible: false
+        }
 
         Repeater {
             model: card.items.slice(0, card.cap)
@@ -119,6 +136,7 @@ DashCard {
         }
 
         Line {
+            id: moreLine
             visible: text !== ""
             Layout.topMargin: Theme.space.xs
             text: card.more()
