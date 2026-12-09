@@ -35,9 +35,8 @@ The order matters because each pass costs more to render than the one before: a 
 ### Stepping through keyframes
 
 - manim-slides plays one transition per key press: subclass `Slide` (`ThreeDSlide` in 3D), call `self.next_slide()` at each keyframe (`loop=True` loops a transition until the key), render with `manim-slides render`, and show it with `manim-slides present` or `manim-slides convert --to html --one-file` (a reveal.js page).
-- Going back in manim-slides' HTML page jumps to the start of the previous transition; its presenter's `V` plays the reversed clip once at a fixed rate. For back as a sped-up reverse, with a timeline, notes and review comments, use the user's app cel (`~/projects/cel`) on a cel storyboard.
+- Going back in manim-slides' HTML page jumps to the start of the previous transition; its presenter's `V` plays the reversed clip once at a fixed rate.
 - A `Slide` fails under `-s`. Keep the scene in a mixin and render stills from a plain-scene twin whose `next_slide` does nothing.
-- A cel storyboard's format, its reference sample and `cel check` are in `~/projects/cel/README.md`; read it before writing one, and use the project's own storyboard writer where it has one.
 - To put manim text over a full-frame clip, render the manim layer transparent (`-t --format mov`) and lay it on with ffmpeg (`[0][1]overlay=format=auto`). manim-videos draws its clip over all manim content.
 
 ## Review
@@ -57,11 +56,12 @@ A video that renders can still clip, flash, freeze or go blank. Look at it befor
 
 ## Feedback
 
-- A movie's notes live in a Markdown file in the project, under git, not in code, and its comments in a file beside it; the storyboard names both (`notes_file`, `comments_file`), and `~/projects/cel/README.md` has their format and the `cel` commands. cel shows stills, so a stills-only storyboard can be reviewed; render clips when motion is what is being judged.
-- When the user reviews in cel, read his comments with `cel comments FOLDER --json`, answer each in its thread with `cel reply FOLDER ID "…" --author claude` once the change is rendered, saying what changed, and leave resolving to him, since he checks it. Keep a keyframe's id when you retitle or split it, so its threads stay with it.
+- The user reviews a movie on the project's Easel board (the easel skill), in a frame of its own: each keyframe's still, linked to its file, with the keyframe's notes from its plan as a text item of yours pinned under it, and, when motion is what is being judged, a short WebM of each shot after its keyframes. Use the project's own code for these stills and movies where it has one.
+- Name each still you link for its keyframe (`-o lobula-pins`), not by its position, since `key_K` shifts when a keyframe is added. Keep that name when you retitle or split the keyframe, and re-render to the same file, so its board image and what is pinned to it follow the new still.
+- Read his own notes and pen lines on that frame, and answer each as the easel skill says once the change is rendered, saying what changed.
 - Map each note to the keyframe and the constant it touches, and say which before changing anything.
 - Change it, render only the keyframes and transitions it touches (skip the others, or `-n A,B`), and look at the same frames as before.
-- Show the user the new frames next to the old ones.
+- Show the user the new frames next to the old ones: on the board, `\` shows each re-rendered still as it was before, with the part that changed outlined.
 
 ## Timing and the final
 
