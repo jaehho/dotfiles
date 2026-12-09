@@ -17,10 +17,13 @@ pragma ComponentBehavior: Bound
 // its age, and a click asks to `unfold` the group instead of running
 // the default action. `heads` is the size of the unfolded group whose
 // first card it is: the group's head shows above it, with its name and
-// count and buttons that ask to `fold` or `clearGroup`. The head is part
-// of the card, not a row of the center's list around it, because a card
-// must be its list's delegate: one inside another item outlived its own
-// onDestruction, and so its entry (Notifs.drop).
+// count and buttons that ask to `fold` or `clearGroup`. `gap` is room
+// left empty below it, for a list that spaces its cards unevenly.
+//
+// The head is drawn by the card, not by an item around it, because the
+// card must be its list's delegate itself: a card nested in a delegate
+// item went on drawing after its Component.onDestruction had released
+// its entry, and read the destroyed entry (Notifs.drop).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -36,6 +39,7 @@ Item {
     property bool expanded: false
     property int stack: 0
     property int heads: 0
+    property int gap: 0
     readonly property bool hovered: hover.hovered
 
     signal unfold
@@ -61,7 +65,7 @@ Item {
     // Keys for the action buttons, as swaync's fork labelled them.
     readonly property var actionKeys: ["<", ">", "3", "4", "5", "6", "7", "8", "9"]
 
-    implicitHeight: content.y + content.implicitHeight + (card.stack > 0 ? edges.implicitHeight : 0)
+    implicitHeight: content.y + content.implicitHeight + (card.stack > 0 ? edges.implicitHeight : 0) + card.gap
 
     // Keep the entry this card was made for: a list drops the model
     // value to null while the card is still fading out. And hold it, so
@@ -92,11 +96,13 @@ Item {
         visible: card.heads > 0
         spacing: Theme.space.xs
 
+        // A long name gives way, the count never does.
         Line {
             Layout.leftMargin: Theme.space.xs
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
             text: card.entry.appName || "Notification"
             elide: Text.ElideRight
-            Layout.maximumWidth: head.width - groupCount.implicitWidth - foldButton.implicitWidth - clearButton.implicitWidth - head.spacing * 4
             size: Theme.font.small
             weight: Font.Bold
             font.capitalization: Font.AllUppercase
@@ -104,22 +110,22 @@ Item {
         }
 
         Line {
-            id: groupCount
-            Layout.fillWidth: true
             text: card.heads
             size: Theme.font.small
             color: Theme.colors.grey2
         }
 
+        Item {
+            Layout.fillWidth: true
+        }
+
         IconButton {
-            id: foldButton
             icon: "unfold_less"
             size: Theme.icon.small
             onClicked: card.fold()
         }
 
         IconButton {
-            id: clearButton
             icon: "clear_all"
             size: Theme.icon.small
             onClicked: card.clearGroup()

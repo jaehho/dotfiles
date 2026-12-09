@@ -33,9 +33,10 @@ Sheet {
     property var unfolded: ({})
 
     // The list's rows: a card each, {key, entry, group: {key, entries},
-    // stack, head}. A group of one, or a folded group, is one row, its
-    // newest card with `stack` more under it; an unfolded group is a row
-    // per card, `head` on the first.
+    // stack, head, joined}. A group of one, or a folded group, is one
+    // row, its newest card with `stack` more under it; an unfolded group
+    // is a row per card, `head` on the first and `joined` on all but the
+    // last.
     readonly property var rows: {
         const groups = [];
         const byKey = {};
@@ -62,7 +63,8 @@ Sheet {
                     entry: e,
                     group: group,
                     stack: group.entries.length - shown.length,
-                    head: many && shown.length > 1 && i === 0
+                    head: many && shown.length > 1 && i === 0,
+                    joined: i < shown.length - 1
                 }));
         }
         return rows;
@@ -193,6 +195,7 @@ Sheet {
         if (rows.length === 0) {
             selectedKey = "";
             selectedEntry = null;
+            selectedGroup = "";
             return;
         }
         const r = rows[Math.max(0, Math.min(rows.length - 1, index))];
@@ -389,7 +392,6 @@ Sheet {
             Layout.preferredHeight: contentHeight
             visible: Notifs.count > 0 && !keyTable.shown
             clip: true
-            spacing: Theme.space.sm
             boundsBehavior: Flickable.StopAtBounds
             highlightFollowsCurrentItem: false
             keyNavigationEnabled: false
@@ -400,10 +402,14 @@ Sheet {
                 objectProp: "key"
             }
 
+            // The cards of an unfolded group sit closer together than
+            // the groups do, so the group reads as one.
             delegate: NotifCard {
                 required property var modelData
+                required property int index
 
                 width: list.width
+                gap: index === list.count - 1 ? 0 : modelData?.joined ? Theme.space.xs : Theme.space.sm
                 entry: modelData.entry
                 stack: modelData?.stack ?? 0
                 heads: modelData?.head ? modelData.group.entries.length : 0
