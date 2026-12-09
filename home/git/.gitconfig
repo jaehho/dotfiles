@@ -95,3 +95,6 @@
 	prune-merged = "!f() { b=${1:-main}; git branch --merged \"$b\" --no-contains \"$b\" | grep -vE \"^[*+]|^[[:space:]]*$b$\" | xargs -r git branch -d; }; f"
 [lfs]
 	locksverify = false
+[credential "https://gitlab.gnome.org"]
+	helper = 
+	helper = !/usr/bin/glab auth git-credential
