@@ -508,6 +508,8 @@ fi
 # takes the printed id as proof the toast showed; without one, ome pushes
 # the alert to the phone instead, so a notify-send that hangs is cut off
 # well inside the bridge's own limit, before it can show the toast late.
+# The icon, dev.jaeho.Ome, is a copy of ome's src/ome/static/icon.svg that
+# the hypr package stows into the hicolor theme; a new ome icon goes there.
 if [[ "${1:-}" == "alert" ]]; then
   TITLE="${2:-}" BODY="${3:-}" URL="${4:-}"
   QUIET=$(quiet_reason) || QUIET=""
@@ -517,6 +519,7 @@ if [[ "${1:-}" == "alert" ]]; then
   esac
   NOTIF_ID=$(timeout 5 notify-send --print-id \
     --app-name=ome \
+    --app-icon=dev.jaeho.Ome \
     -u normal \
     -t "$TOAST_MS" \
     -h "string:ome-url:$URL" \
