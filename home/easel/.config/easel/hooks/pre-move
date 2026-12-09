@@ -7,7 +7,7 @@
 outer=$(git -C "$(dirname "$1")" rev-parse --show-toplevel 2>/dev/null) || exit 0
 case $outer in "$HOME"/*) outer="~${outer#"$HOME"}" ;; esac
 if [ -d "$2/.git" ]; then
-    echo "This folder is inside the git repository $outer. The board's own history would move with it, as a repository nested in that one."
+    echo "This folder is inside the git repository $outer. The board's own history would move with it, as a repository nested in that one, and new saves would not be added to it."
 else
     echo "This folder is inside the git repository $outer, so the board's history would not be kept there."
 fi

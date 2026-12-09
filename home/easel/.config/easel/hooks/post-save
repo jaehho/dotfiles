@@ -6,7 +6,8 @@
 # left alone, never given a nested one; the post-open hook tells of it.
 set -u
 cd "$1" || exit 1
-git -C .. rev-parse --is-inside-work-tree >/dev/null 2>&1 && exit 0
+# Inside a .git folder this prints false, and the board is no one's.
+[ "$(git -C .. rev-parse --is-inside-work-tree 2>/dev/null)" = true ] && exit 0
 
 if [ ! -d .git ]; then
     git init -q || exit 1
