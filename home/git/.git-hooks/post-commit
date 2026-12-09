@@ -3,10 +3,13 @@
 # xclip fork a server that keeps the clipboard, and if it inherits this
 # hook's stdout, lazygit waits on pipe EOF and stays on "committing".
 # Claude Code's commits are not mine to paste: it sets CLAUDECODE.
+# The type is named because wl-copy guesses one for piped input, and
+# xdg-mime calls a short hash that starts with 2b (one in 256) a COFF
+# object, which GUI apps then can't paste (#116).
 [ -n "$CLAUDECODE" ] && exit 0
 commit_hash=$(git rev-parse --short HEAD)
 if command -v wl-copy >/dev/null 2>&1; then
-    echo -n "$commit_hash" | wl-copy >/dev/null 2>&1 &
+    echo -n "$commit_hash" | wl-copy --type text/plain >/dev/null 2>&1 &
 elif command -v xclip >/dev/null 2>&1; then
     echo -n "$commit_hash" | xclip -selection clipboard >/dev/null 2>&1 &
 else
