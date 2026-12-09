@@ -1,0 +1,13 @@
+#!/bin/sh
+# Easel's pre-move hook (Easel's README, "Hooks"; easel#50): what this
+# prints, Easel asks about before Save board to moves the board in $2 to
+# the folder $1. A board does not belong inside another git repository:
+# the post-save hook gives it no history there, and a board that has one
+# would carry its repository in, nested in that one.
+outer=$(git -C "$(dirname "$1")" rev-parse --show-toplevel 2>/dev/null) || exit 0
+case $outer in "$HOME"/*) outer="~${outer#"$HOME"}" ;; esac
+if [ -d "$2/.git" ]; then
+    echo "This folder is inside the git repository $outer. The board's own history would move with it, as a repository nested in that one."
+else
+    echo "This folder is inside the git repository $outer, so the board's history would not be kept there."
+fi
