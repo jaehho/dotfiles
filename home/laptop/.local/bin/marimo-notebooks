@@ -10,12 +10,15 @@
 # server and ?file=), else to a new tab in the window of that server
 # (`localhost` and 127.0.0.1 alike), else to a new window, so a window
 # holds one server's notebooks; that window comes forward. Firefox starts
-# first when it is not running.
+# first when it is not running. When a local server ends, however it
+# ends, its tabs close; a window left with none closes with them, and
+# Firefox with its last window.
 set -euo pipefail
 
 name=marimo-notebooks
 profile="${MARIMO_NOTEBOOKS_PROFILE:-${XDG_DATA_HOME:-$HOME/.local/share}/$name}"
-log="${XDG_STATE_HOME:-$HOME/.local/state}/$name/firefox.log"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/$name"
+log="$state/firefox.log"
 tabctl_checkout="${TABCTL_SRC:-$HOME/projects/tabctl}"
 # The tabctl extension connects a second or so after Firefox starts.
 connect_tries=20
@@ -76,6 +79,39 @@ print(last["update_link"], last["update_hash"].removeprefix("sha256:"))
     fi
 }
 
+# close_tabs_on_port PORT [PID...]: once every PID has exited, close the
+# tabs showing a page of local port PORT.
+close_tabs_on_port() {
+    local port=$1 ids
+    shift
+    waitpid --exited "$@"
+    ids=$(tabctl --instance "$name" ls --json | jq -r --arg port "$port" \
+        '.tabs[] | select(.url | test("^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]):" + $port + "([/?#]|$)")) | .id')
+    [ -z "$ids" ] || tabctl --instance "$name" close $ids
+}
+
+# close_with_server URL: one watcher for the server listening on a local
+# URL's port, which closes its tabs when it exits. The watcher runs in a
+# session of its own: marimo runs this script as its browser (its
+# `browser` setting) from the server's terminal, and a Ctrl+C or hangup
+# there would otherwise stop the watcher with the server.
+close_with_server() {
+    local port pids lock
+    [[ $1 =~ ^https?://(localhost|127\.0\.0\.1|\[::1\]):([0-9]+)([/?#]|$) ]] || return 0
+    port=${BASH_REMATCH[2]}
+    pids=$(ss -Htlnp "sport = :$port" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u) || return 0
+    lock="$state/close-$port.lock"
+    mkdir -p "$state"
+    export -f close_tabs_on_port
+    export name
+    setsid -f flock --nonblock "$lock" bash -c 'close_tabs_on_port "$@"' _ "$port" $pids \
+        </dev/null >>"$log" 2>&1
+}
+
+if [ $# -gt 0 ]; then
+    close_with_server "$1"
+fi
+
 if running; then
     preface=
     if [ $# -gt 0 ]; then
@@ -90,7 +126,7 @@ if running; then
     exit
 fi
 
-mkdir -p "$profile/chrome" "$(dirname "$log")"
+mkdir -p "$profile/chrome" "$state"
 # Rewritten at every launch, so this script holds the whole setup.
 # autoDisableScopes leaves out the profile's own scope (1), so the
 # extension placed there starts enabled instead of asking first.
