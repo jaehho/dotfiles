@@ -18,6 +18,9 @@ end
 
 -- Cells of the `└──── ` the virtual_lines handler draws before a message.
 local VIRT_LINES_CONNECTOR_WIDTH = 6
+-- Narrowest message in a 'nowrap' window, where a far-right diagnostic
+-- would otherwise get one word a row.
+local VIRT_LINES_NOWRAP_MIN_WIDTH = 20
 
 return {
   {
@@ -29,24 +32,29 @@ return {
       -- mid-word at the text's left edge. So format wraps each message at
       -- words to the room after the handler's indent: the diagnostic's
       -- screen column, on its own screen row when the line wraps, and the
-      -- connector. The handler puts each \n-separated line under the last.
+      -- connector. Past a 'nowrap' window's edge, text is cut (0.12) or
+      -- scrolled to (0.13), not broken. The handler puts each \n-separated
+      -- line under the last.
       diagnostics = {
         virtual_text = false,
         virtual_lines = {
           format = function(diagnostic)
             local win = vim.api.nvim_get_current_win()
             if vim.api.nvim_win_get_buf(win) ~= diagnostic.bufnr then
-              win = vim.fn.win_findbuf(diagnostic.bufnr)[1] or win
+              local shown = vim.fn.bufwinid(diagnostic.bufnr)
+              win = shown ~= -1 and shown or vim.fn.win_findbuf(diagnostic.bufnr)[1] or win
             end
             local text_width = vim.api.nvim_win_get_width(win) - vim.fn.getwininfo(win)[1].textoff
             local col = vim.api.nvim_buf_call(diagnostic.bufnr, function()
               return vim.fn.virtcol { diagnostic.lnum + 1, diagnostic.col + 1 } - 1
             end)
             local start = math.max(col, 0) + VIRT_LINES_CONNECTOR_WIDTH
+            local width
             if vim.wo[win].wrap and text_width > 0 then
-              start = start % text_width
+              width = text_width - start % text_width
+            else
+              width = math.max(VIRT_LINES_NOWRAP_MIN_WIDTH, text_width - start)
             end
-            local width = math.max(1, text_width - start)
             local lines, cur = {}, ''
             for word in diagnostic.message:gmatch '%S+' do
               if cur == '' then
