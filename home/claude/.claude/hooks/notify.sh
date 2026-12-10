@@ -645,8 +645,9 @@ fi
 # session's Notification posts still pending (their marks, up to 30 s for
 # a hook that died with its mark): a Notification that reached ome after
 # the session's next prompt or Stop would open a wait already answered.
-# In the background with a 2 s timeout, so it never holds the hook; its
-# answer is ignored (inform-only).
+# In the background with a 2 s timeout, so it never holds the hook, except
+# a quiet session's Notification (ome_took_quiet), the one post whose answer
+# is read.
 # The bearer token lives outside dotfiles, in each host's
 # ~/.config/ome/session-hook.token; without it nothing is posted. The token
 # goes to curl as a header file, never on its command line. The URL has no
@@ -667,7 +668,7 @@ post_to_ome() {
      + if $laptop != "" then {laptop: $laptop} else {} end
      + if $quiet != "" then {quiet: ($quiet == "true")} else {} end' \
     <<<"$INPUT") || return 0
-  curl -q -s -m 2 -o /dev/null -X POST https://ome.jaehho.com/hooks/session \
+  curl -q -s -f -m 2 -X POST https://ome.jaehho.com/hooks/session \
     -H @<(printf 'Authorization: Bearer %s\n' "$token") \
     -H 'Content-Type: application/json' --data-binary "$body" || true
 }
@@ -678,6 +679,17 @@ POST_MARK="$POST_MARKS/post-$POST_SESSION.$$"
 post_notification() {
   post_to_ome "$LAPTOP"
   rm -f "$POST_MARK"
+}
+# Posts a quiet session's Notification now, not as the hook ends, and says
+# whether ome took its wait as quiet (it answers "quiet": true), which is
+# what tells chat of it. A post that fails, or a wait ome joins to one
+# already open, would otherwise reach no one, so those still toast.
+ome_took_quiet() {
+  local answer
+  POST_AT_EXIT=""
+  answer=$(post_to_ome)
+  rm -f "$POST_MARK"
+  jq -e '.quiet == true' >/dev/null 2>&1 <<<"$answer"
 }
 post_at_exit() {
   [[ -z "$POST_AT_EXIT" ]] || (post_notification &) >/dev/null 2>&1
@@ -761,8 +773,11 @@ case "$EVENT" in
 esac
 
 if [[ "$OME_QUIET" == true ]]; then
-  log "skip event=$EVENT pane=${TMUX_PANE:-none} reason=quiet-session"
-  exit 0
+  if [[ "$EVENT" != Notification ]] || ome_took_quiet; then
+    log "skip event=$EVENT pane=${TMUX_PANE:-none} reason=quiet-session"
+    exit 0
+  fi
+  log "toast event=$EVENT pane=${TMUX_PANE:-none} reason=quiet-not-taken"
 fi
 
 # ── Resolve source window + tmux pane (for notification focus) ────────────────
