@@ -1,7 +1,7 @@
 """notify.sh's post to ome's /hooks/session keeps the fields ome reads.
 
 ome reads host, session_id, hook_event_name, notification_type, title,
-message and cwd (`read_hook_event` in ome's src/ome/sessions.py), and
+message, cwd, laptop and quiet (`read_hook_event` in ome's src/ome/sessions.py), and
 its "limited" state reads a StopFailure's error and message. ome runs on
 another host and ignores a field it does not get, so a jq edit that
 drops one fails nowhere. Stop's last_assistant_message is Claude's reply
@@ -151,6 +151,7 @@ exec {curl} "${{args[@]}}"
                 "message": LIMIT_TEXT,
                 "cwd": CWD,
                 "error": "rate_limit",
+                "quiet": False,
             },
         )
 
