@@ -327,6 +327,15 @@ Singleton {
             }
         }
 
+        // A progress notification's new body says how far it has got, as
+        // its value hint does, so it refreshes without popping up (#122).
+        function renewBody() {
+            if (typeof n.hints.value === "number")
+                sync();
+            else
+                renew();
+        }
+
         // The cards drawing it (NotifCard). Once dropped, it goes with
         // the last of them.
         property int cards: 0
@@ -365,7 +374,7 @@ Singleton {
             }
 
             function onBodyChanged() {
-                Qt.callLater(e.renew);
+                Qt.callLater(e.renewBody);
             }
 
             // A progress tick or new buttons: refresh, without popping up.
