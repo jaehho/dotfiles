@@ -11,7 +11,7 @@ The order matters because each pass costs more to render than the one before: a 
 - Write what the viewer should know at the end that they did not know at the start, in one sentence.
 - List the keyframes in order: the held states the viewer stops on. A keyframe is one idea, so its caption needs no "and"; give it no caption where the picture says it alone. For each, write its caption, what is on screen, the transition into it (what moves), and its notes (what is drawn, its source, and the detail too dense to show). A run of keyframes under one camera framing is a shot.
 - Write this where the project keeps plans: the scene module's docstring, or `plan.md` beside a multi-scene video.
-- Settle the order, the content and the framing of each keyframe with the user before writing code. A question costs less now than after a render.
+- Ask the user, before writing code, only what the keyframes depend on that you cannot decide yourself; show the plan with the first stills.
 
 ## Data apart from drawing
 
@@ -23,7 +23,7 @@ The order matters because each pass costs more to render than the one before: a 
 
 - Render each keyframe and look at it: `uv run manim -ql -s -n 0,K -o key_K scene.py Scene </dev/null`, where K is the index of the last `play` or `wait` of its transition, counted from 0.
 - Fix layout here: overlap, clipping, text too small to read, an object off frame, a camera that frames the wrong thing.
-- Show the user the stills of a new animation before rendering its motion.
+- Show the user the stills with a low-quality WebM of each shot, without waiting for a verdict in between; wait only before a pass that is very costly (SKILL.md, Workflow).
 
 ## Motion
 
