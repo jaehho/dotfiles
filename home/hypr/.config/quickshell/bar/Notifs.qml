@@ -48,6 +48,8 @@ Singleton {
                 e.popup = false;
     }
 
+    onListChanged: keepTimes()
+
     onDndChanged: {
         if (dnd)
             for (const e of list)
@@ -183,11 +185,28 @@ Singleton {
         e.dropped = true;
     }
 
+    // A reload hands the kept notifications back and each gets a new
+    // entry, which keeps its card's age from the time saved here (#125).
+    // They are read once, as the first entry back saves the list anew.
+    property var keptTimes: ({})
+
+    function keepTimes() {
+        const times = {};
+        for (const e of list)
+            times[e.n.id] = e.time.getTime();
+        persist.times = JSON.stringify(times);
+    }
+
     PersistentProperties {
         id: persist
         reloadableId: "notifs"
 
         property bool dnd: false
+        // Each kept notification's time in ms by its id, as text: a JS
+        // object would stay with the engine of the reload before.
+        property string times: "{}"
+
+        onLoaded: notifs.keptTimes = JSON.parse(times)
     }
 
     Timer {
@@ -210,10 +229,14 @@ Singleton {
             if (notifs.ignored(n))
                 return;
             n.tracked = true;
-            const e = entry.createObject(notifs, {
+            const props = {
                 n: n,
                 uid: ++notifs.serial
-            });
+            };
+            const kept = n.lastGeneration ? notifs.keptTimes[n.id] : undefined;
+            if (kept !== undefined)
+                props.time = new Date(kept);
+            const e = entry.createObject(notifs, props);
             // A reload hands the old notifications back; they already
             // popped up once.
             e.popup = !n.lastGeneration && !notifs.dnd && !notifs.centerOpen;
@@ -321,6 +344,7 @@ Singleton {
         function renew() {
             sync();
             time = new Date();
+            notifs.keepTimes();
             if (!notifs.dnd && !notifs.centerOpen) {
                 popup = true;
                 timer.restart();
