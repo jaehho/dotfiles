@@ -191,6 +191,33 @@ notif_owner() {
     2>/dev/null | tr -d "(),' " || true
 }
 
+close_notification() {
+  gdbus call --session \
+    --dest org.freedesktop.Notifications \
+    --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.CloseNotification \
+    "$1" >/dev/null 2>&1 || true
+}
+
+# Records id, shown by the daemon owner, as the last toast of one session
+# (file), and closes the one recorded before it, so a session keeps one
+# toast (#124). Closing it, not replacing it (replaces_id): the bar pops a
+# replaced toast up again only when its text changed, and a second
+# permission prompt can read like the first. A restarted daemon numbers
+# its notifications from 1 again, so only its own are closed.
+replace_last() {
+  local file="$1" id="$2" owner="$3" last_id="" last_owner=""
+  {
+    flock 8
+    read -r last_id last_owner 2>/dev/null <"$file" || true
+    printf '%s %s\n' "$id" "$owner" >"$file"
+  } 8>>"$file.lock"
+  [[ -n "$last_id" && "$last_id" != "$id" && "$last_owner" == "$owner" ]] \
+    || return 0
+  close_notification "$last_id"
+  log "close id=$last_id reason=replaced by=$id"
+}
+
 # Older daemons passed hints via GLib Variant.print, single-quoted; the
 # bar passes them plain, so this only trims quotes when present.
 unquote() {
@@ -255,8 +282,9 @@ to_laptop() {
     .claude/hooks/notify.sh remote "$(uname -n)" 2>/dev/null
 }
 
-# Where the watcher of one pane's toasts on the laptop (watch-remote) keeps
-# their ids: one watcher per pane, however many toasts it sent.
+# Where one pane's files are kept: the ids of its toasts on the laptop, for
+# their watcher (watch-remote), one per pane however many toasts it sent,
+# and its last toast here (.last, replace_last).
 watch_base() {
   local pane="$1" socket="${2:-}" dir
   dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-notify"
@@ -358,11 +386,7 @@ if [[ "${1:-}" == "watch" ]]; then
   finish() {
     local reason="$1"
     if [[ "$(notif_owner)" == "$owner" ]]; then
-      gdbus call --session \
-        --dest org.freedesktop.Notifications \
-        --object-path /org/freedesktop/Notifications \
-        --method org.freedesktop.Notifications.CloseNotification \
-        "$id" >/dev/null 2>&1 || true
+      close_notification "$id"
       log "close id=$id pane=${pane:-none} reason=$reason after=$((SECONDS - start))s"
     else
       log "drop id=$id pane=${pane:-none} reason=daemon-restarted after=$((SECONDS - start))s"
@@ -432,7 +456,9 @@ fi
 # attaches to there}, whose id this prints for the sender's watcher, or
 # {close: [ids]}. The record keeps each toast this host was shown with the
 # daemon's bus name then, so a close reaches only those, and none once the
-# daemon has restarted and numbered other notifications from 1 again. The
+# daemon has restarted and numbered other notifications from 1 again, and
+# the pane, so a pane's new toast closes its one before (as replace_last
+# does for a pane here). The
 # beep and call rules are hook mode's. The pane goes in a hint of its own,
 # claude-host-tmux: a bar whose Notifs.qml predates it (it reloads only on
 # a restart) passes claude-tmux to focus mode as a pane of the laptop's
@@ -454,17 +480,13 @@ if [[ "${1:-}" == "remote" ]]; then
     {
       flock 8
       kept=()
-      while read -r id owner; do
+      while read -r id owner pane; do
         [[ -n "$OWNER" && "$owner" == "$OWNER" ]] || continue
         if [[ " ${WANTED[*]} " == *" $id "* ]]; then
-          gdbus call --session \
-            --dest org.freedesktop.Notifications \
-            --object-path /org/freedesktop/Notifications \
-            --method org.freedesktop.Notifications.CloseNotification \
-            "$id" >/dev/null 2>&1 || true
+          close_notification "$id"
           log "remote close id=$id host=$HOST"
         else
-          kept+=("$id $owner")
+          kept+=("$id $owner${pane:+ $pane}")
         fi
       done < <(cat "$RECORD" 2>/dev/null)
       if (( ${#kept[@]} )); then printf '%s\n' "${kept[@]}"; fi >"$RECORD"
@@ -493,7 +515,23 @@ if [[ "${1:-}" == "remote" ]]; then
     -- "$TITLE" "$BODY" 2>/dev/null) || exit 1
   [[ "$NOTIF_ID" =~ ^[0-9]+$ ]] || exit 1
   OWNER=$(notif_owner)
-  { flock 8; printf '%s %s\n' "$NOTIF_ID" "$OWNER" >>"$RECORD"; } 8>>"$RECORD.lock"
+  replaced=()
+  {
+    flock 8
+    kept=()
+    while read -r id owner pane; do
+      if [[ -n "$TARGET" && "$pane" == "$TARGET" && "$owner" == "$OWNER" ]]; then
+        replaced+=("$id")
+      else
+        kept+=("$id $owner${pane:+ $pane}")
+      fi
+    done < <(cat "$RECORD" 2>/dev/null)
+    printf '%s\n' "${kept[@]}" "$NOTIF_ID $OWNER${TARGET:+ $TARGET}" >"$RECORD"
+  } 8>>"$RECORD.lock"
+  for id in "${replaced[@]}"; do
+    close_notification "$id"
+    log "remote close id=$id host=$HOST reason=replaced by=$NOTIF_ID"
+  done
   log "remote id=$NOTIF_ID host=$HOST pane=${TARGET:-none} quiet=${QUIET:-none}"
   printf '%s\n' "$NOTIF_ID"
   exit 0
@@ -823,6 +861,10 @@ if recover_hypr; then
     "$TITLE" "$BODY" 2>/dev/null) || true
   [[ -n "${NOTIF_ID:-}" ]] && LAPTOP=shown
   OWNER=$(notif_owner)
+  if [[ -n "${NOTIF_ID:-}" && -n "$TMUX_TARGET" && -n "$OWNER" ]]; then
+    replace_last "$(watch_base "$TMUX_TARGET" "$TMUX_SOCKET").last" \
+      "$NOTIF_ID" "$OWNER"
+  fi
 
   # Close it from the panel once the user goes to the source, or it dies.
   # Without a window address there is nothing to watch for.
