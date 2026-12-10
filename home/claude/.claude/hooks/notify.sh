@@ -237,6 +237,13 @@ unquote() {
   printf '%s' "$v"
 }
 
+# The bar reads markup in a toast's body, and a reply is plain text: an
+# unknown tag such as the <String> of Vec<String> would vanish (#118).
+escape_markup() {
+  printf '%s' "$1" | jq -Rrs 'gsub("&"; "&amp;") | gsub("<"; "&lt;")
+    | gsub(">"; "&gt;")'
+}
+
 play_sound() {
   setsid ffplay -nodisp -autoexit -loglevel quiet -f lavfi "sine=f=800:d=0.15" </dev/null &>/dev/null &
 }
@@ -481,10 +488,9 @@ fi
 # beep and call rules are hook mode's. The pane goes in a hint of its own,
 # claude-host-tmux: a bar whose Notifs.qml predates it (it reloads only on
 # a restart) passes claude-tmux to focus mode as a pane of the laptop's
-# tmux, and would select whatever pane there has that id. The body's
-# markup characters are escaped: the bar reads markup in a body, and a
-# reply is plain text. An ssh session may have no D-Bus address of its
-# own; the session bus is found from XDG_RUNTIME_DIR.
+# tmux, and would select whatever pane there has that id. An ssh session
+# may have no D-Bus address of its own; the session bus is found from
+# XDG_RUNTIME_DIR.
 if [[ "${1:-}" == "remote" ]]; then
   HOST="${2:-}"
   plain_word "$HOST" || exit 2
@@ -513,8 +519,7 @@ if [[ "${1:-}" == "remote" ]]; then
     exit 0
   fi
   TITLE=$(jq -r '.title | strings' <<<"$INPUT")
-  BODY=$(jq -r '.body | strings | gsub("&"; "&amp;") | gsub("<"; "&lt;")
-    | gsub(">"; "&gt;")' <<<"$INPUT")
+  BODY=$(escape_markup "$(jq -r '.body | strings' <<<"$INPUT")")
   URGENCY=$(jq -r '.urgency | strings' <<<"$INPUT")
   TARGET=$(jq -r '.tmux | strings' <<<"$INPUT")
   [[ -n "$TITLE" ]] || exit 2
@@ -882,6 +887,7 @@ if recover_hypr; then
     mic) BODY="Open the session to read it." ;;
   esac
   [[ -n "$QUIET" ]] && log "quiet event=$EVENT reason=$QUIET"
+  BODY=$(escape_markup "$BODY")
 
   NOTIF_ID=$(timeout 5 notify-send --print-id \
     --app-name="Claude Code" \
@@ -890,7 +896,7 @@ if recover_hypr; then
     ${WINDOW_ADDR:+-h "string:claude-window:$WINDOW_ADDR"} \
     ${TMUX_SOCKET:+-h "string:claude-tmux-socket:$TMUX_SOCKET"} \
     ${TMUX_TARGET:+-h "string:claude-tmux:$TMUX_TARGET"} \
-    "$TITLE" "$BODY" 2>/dev/null) || true
+    -- "$TITLE" "$BODY" 2>/dev/null) || true
   [[ -n "${NOTIF_ID:-}" ]] && LAPTOP=shown
   OWNER=$(notif_owner)
   if [[ -n "${NOTIF_ID:-}" && -n "$TMUX_TARGET" && -n "$OWNER" ]]; then
