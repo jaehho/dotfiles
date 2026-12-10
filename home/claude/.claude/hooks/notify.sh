@@ -240,7 +240,7 @@ unquote() {
 # The bar reads markup in a toast's body, and a reply is plain text: an
 # unknown tag such as the <String> of Vec<String> would vanish (#118).
 escape_markup() {
-  jq -rn --arg text "$1" '$text | gsub("&"; "&amp;") | gsub("<"; "&lt;")
+  printf '%s' "$1" | jq -Rrs 'gsub("&"; "&amp;") | gsub("<"; "&lt;")
     | gsub(">"; "&gt;")'
 }
 
@@ -896,7 +896,7 @@ if recover_hypr; then
     ${WINDOW_ADDR:+-h "string:claude-window:$WINDOW_ADDR"} \
     ${TMUX_SOCKET:+-h "string:claude-tmux-socket:$TMUX_SOCKET"} \
     ${TMUX_TARGET:+-h "string:claude-tmux:$TMUX_TARGET"} \
-    "$TITLE" "$BODY" 2>/dev/null) || true
+    -- "$TITLE" "$BODY" 2>/dev/null) || true
   [[ -n "${NOTIF_ID:-}" ]] && LAPTOP=shown
   OWNER=$(notif_owner)
   if [[ -n "${NOTIF_ID:-}" && -n "$TMUX_TARGET" && -n "$OWNER" ]]; then
