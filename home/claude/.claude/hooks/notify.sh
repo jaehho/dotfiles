@@ -394,8 +394,19 @@ if [[ "${1:-}" == "watch" ]]; then
     exit 0
   }
 
+  # Its session's next toast closed it (replace_last), and has a watcher
+  # of its own.
+  replaced() {
+    local last
+    [[ -n "$pane" ]] || return 1
+    read -r last _ 2>/dev/null <"$(watch_base "$pane" "$socket").last" \
+      || return 1
+    [[ "$last" != "$id" ]]
+  }
+
   checks=0
   while sleep 3; do
+    replaced && exit 0
     if [[ -n "$pane" ]]; then
       state=$(pane_state "$pane" "$socket")
       [[ "$state" == gone ]] && finish pane-gone
