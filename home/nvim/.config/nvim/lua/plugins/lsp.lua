@@ -32,9 +32,9 @@ return {
       -- mid-word at the text's left edge. So format wraps each message at
       -- words to the room after the handler's indent: the diagnostic's
       -- screen column, on its own screen row when the line wraps, and the
-      -- connector. Past a 'nowrap' window's edge, text is cut (0.12) or
-      -- scrolled to (0.13), not broken. The handler puts each \n-separated
-      -- line under the last.
+      -- connector. Text past a 'nowrap' window's edge is cut and reached by
+      -- scrolling, not broken. The handler puts each \n-separated line
+      -- under the last.
       diagnostics = {
         virtual_text = false,
         virtual_lines = {
