@@ -19,5 +19,5 @@ description: Reads, renders, checks and edits Easel reference boards (folders en
 - To name an item as a link, run `easel url BOARD ITEM` for its `easel:` address and write `[NAME](ADDRESS)`: a bare `easel:` address shows as plain text.
 - His notes and pen lines come with each prompt (a hook runs `easel changes --hook`); between prompts, `easel changes BOARD` tells what he changed since your last look, and `--wait` waits for it. A note or pen line names the image pixels it lies on.
 - Mark a spot on your figure by its file's pixels with `on` (`add-text --on IMAGE`, `add-stroke --on IMAGE --shape rect`): the mark is pinned to the image and moves with it. Answer one of his notes with `add-text --pin NOTE`.
-- Leave the user's items alone: text items and pen lines on the board are his notes.
+- Leave the user's items alone: text items and pen lines on the board are his notes. Once one of his notes or pen lines on your item is addressed, delete it in the same batch that addresses it, and say so.
 - Open a board that isn't open with `easel open --background BOARD`: its tab goes behind the others and nothing comes up. A plain `easel open` raises the window, so never run it. Edits reach an open window by themselves, and a closed board takes in changed files when it opens.
