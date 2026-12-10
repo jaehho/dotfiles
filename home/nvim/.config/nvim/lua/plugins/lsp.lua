@@ -16,19 +16,33 @@ local function is_unwritten_wikilink(bufnr, diagnostic)
   return ok and line:sub(col + 1, col + 2) == '[['
 end
 
+-- Cells of the `└──── ` the virtual_lines handler draws before a message.
+local VIRT_LINES_CONNECTOR_WIDTH = 6
+
 return {
   {
     'neovim/nvim-lspconfig',
     opts = {
       -- Ghosts on their own rows instead of eol virtual_text (which
-      -- hard-cuts at the window edge). Stock virt_lines also trunc at the
-      -- window edge (no wrap until neovim#41369), so wrap in format and
-      -- let the handler split on \n.
+      -- hard-cuts at the window edge). Stock virt_lines are cut at the
+      -- window edge before Neovim 0.13, and 0.13 wraps them back to the
+      -- window's left edge, so format wraps each message at words to fit
+      -- after the handler's indent: the diagnostic's screen column and the
+      -- connector. The handler puts each \n-separated line under the last.
       diagnostics = {
         virtual_text = false,
         virtual_lines = {
           format = function(diagnostic)
-            local width = math.max(20, vim.api.nvim_win_get_width(0) - 12)
+            local win = vim.fn.bufwinid(diagnostic.bufnr)
+            if win == -1 then
+              win = vim.api.nvim_get_current_win()
+            end
+            local textoff = vim.fn.getwininfo(win)[1].textoff
+            local col = vim.api.nvim_buf_call(diagnostic.bufnr, function()
+              return vim.fn.virtcol { diagnostic.lnum + 1, diagnostic.col + 1 } - 1
+            end)
+            local indent = textoff + math.max(col, 0) + VIRT_LINES_CONNECTOR_WIDTH
+            local width = math.max(20, vim.api.nvim_win_get_width(win) - indent)
             local lines, cur = {}, ''
             for word in diagnostic.message:gmatch '%S+' do
               if cur == '' then
