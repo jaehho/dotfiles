@@ -760,10 +760,7 @@ case "$EVENT" in
   *) exit 0 ;;
 esac
 
-# A quiet session's Notification still toasts until ome reads quiet: until
-# then ome pushes a wait to the phone when its post says the laptop did not
-# show it.
-if [[ "$OME_QUIET" == true && "$EVENT" != Notification ]]; then
+if [[ "$OME_QUIET" == true ]]; then
   log "skip event=$EVENT pane=${TMUX_PANE:-none} reason=quiet-session"
   exit 0
 fi
