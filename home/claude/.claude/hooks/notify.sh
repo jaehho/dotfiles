@@ -192,7 +192,7 @@ notif_owner() {
 }
 
 close_notification() {
-  gdbus call --session \
+  timeout 1 gdbus call --session \
     --dest org.freedesktop.Notifications \
     --object-path /org/freedesktop/Notifications \
     --method org.freedesktop.Notifications.CloseNotification \
@@ -204,18 +204,26 @@ close_notification() {
 # toast (#124). Closing it, not replacing it (replaces_id): the bar pops a
 # replaced toast up again only when its text changed, and a second
 # permission prompt can read like the first. A restarted daemon numbers
-# its notifications from 1 again, so only its own are closed.
+# its notifications from 1 again, so only its own are closed. Within one
+# daemon ids only grow, so the higher one is the newer toast, whichever
+# hook takes the lock first.
 replace_last() {
-  local file="$1" id="$2" owner="$3" last_id="" last_owner=""
+  local file="$1" id="$2" owner="$3" last_id="" last_owner="" old="" new=""
   {
     flock 8
     read -r last_id last_owner 2>/dev/null <"$file" || true
-    printf '%s %s\n' "$id" "$owner" >"$file"
+    if [[ "$last_owner" != "$owner" || ! "$last_id" =~ ^[0-9]+$ ]]; then
+      printf '%s %s\n' "$id" "$owner" >"$file"
+    elif (( last_id > id )); then
+      old=$id new=$last_id
+    elif (( last_id < id )); then
+      printf '%s %s\n' "$id" "$owner" >"$file"
+      old=$last_id new=$id
+    fi
   } 8>>"$file.lock"
-  [[ -n "$last_id" && "$last_id" != "$id" && "$last_owner" == "$owner" ]] \
-    || return 0
-  close_notification "$last_id"
-  log "close id=$last_id reason=replaced by=$id"
+  [[ -n "$old" ]] || return 0
+  close_notification "$old"
+  log "close id=$old reason=replaced by=$new"
 }
 
 # Older daemons passed hints via GLib Variant.print, single-quoted; the
@@ -526,22 +534,35 @@ if [[ "${1:-}" == "remote" ]]; then
     -- "$TITLE" "$BODY" 2>/dev/null) || exit 1
   [[ "$NOTIF_ID" =~ ^[0-9]+$ ]] || exit 1
   OWNER=$(notif_owner)
-  replaced=()
+  replaced=() newer=""
   {
     flock 8
     kept=()
     while read -r id owner pane; do
-      if [[ -n "$TARGET" && "$pane" == "$TARGET" && "$owner" == "$OWNER" ]]; then
-        replaced+=("$id")
+      if [[ -n "$TARGET" && "$pane" == "$TARGET" && "$owner" == "$OWNER" \
+          && "$id" =~ ^[0-9]+$ ]]; then
+        if (( id > NOTIF_ID )); then
+          newer=$id
+          kept+=("$id $owner $pane")
+        else
+          replaced+=("$id")
+        fi
       else
         kept+=("$id $owner${pane:+ $pane}")
       fi
     done < <(cat "$RECORD" 2>/dev/null)
-    printf '%s\n' "${kept[@]}" "$NOTIF_ID $OWNER${TARGET:+ $TARGET}" >"$RECORD"
+    # The pane's newer toast got here first (ids only grow, as in
+    # replace_last): it stays, and this one goes.
+    if [[ -n "$newer" ]]; then
+      replaced+=("$NOTIF_ID")
+    else
+      kept+=("$NOTIF_ID $OWNER${TARGET:+ $TARGET}")
+    fi
+    printf '%s\n' "${kept[@]}" >"$RECORD"
   } 8>>"$RECORD.lock"
   for id in "${replaced[@]}"; do
     close_notification "$id"
-    log "remote close id=$id host=$HOST reason=replaced by=$NOTIF_ID"
+    log "remote close id=$id host=$HOST reason=replaced by=${newer:-$NOTIF_ID}"
   done
   log "remote id=$NOTIF_ID host=$HOST pane=${TARGET:-none} quiet=${QUIET:-none}"
   printf '%s\n' "$NOTIF_ID"
