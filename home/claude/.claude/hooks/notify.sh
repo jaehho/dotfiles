@@ -531,6 +531,28 @@ fi
 
 INPUT=$(cat)
 EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
+TMUX_SOCKET="${TMUX:-}"
+TMUX_SOCKET="${TMUX_SOCKET%%,*}"
+
+# A session ome's chat marked quiet with the tmux option @ome-quiet (ome#61)
+# never reaches the owner by itself: no toast, bell or beep here or on the
+# laptop. Its posts still go to ome, saying quiet, so ome records its waits
+# for the Sessions page without pushing them to the phone. The format, unlike
+# show-options -w, also finds a mark set on the session or globally. When
+# tmux does not answer within a second, the posts leave quiet out and ome
+# goes by its own listing of the session. The limit is on the read: a tmux
+# client hands the server its output, so a hung server holds that pipe open
+# even once the client is killed.
+OME_QUIET=false
+if [[ "${TMUX_PANE:-}" == %* ]]; then
+  if IFS= read -r -t 1 OME_MARK < <(timeout -s KILL 1 \
+      tmux ${TMUX_SOCKET:+-S "$TMUX_SOCKET"} display-message -p \
+      -t "$TMUX_PANE" '#{@ome-quiet}' </dev/null 2>/dev/null); then
+    [[ "$OME_MARK" == on ]] && OME_QUIET=true
+  else
+    OME_QUIET=""
+  fi
+fi
 
 # ── ome: a push when a session waits on the owner (ome#21 step 4) ───────────
 # Posts this session's hook event to ome's /hooks/session, which starts a
@@ -562,11 +584,13 @@ post_to_ome() {
   [[ -r "$token_file" ]] || return 0
   token=$(<"$token_file")
   body=$(jq -c --arg host "$(uname -n)" --arg laptop "$laptop" \
+    --arg quiet "$OME_QUIET" \
     '{host: $host, session_id, hook_event_name, notification_type, title,
       message, cwd}
      + if .hook_event_name == "StopFailure"
        then {error, message: .last_assistant_message} else {} end
-     + if $laptop != "" then {laptop: $laptop} else {} end' \
+     + if $laptop != "" then {laptop: $laptop} else {} end
+     + if $quiet != "" then {quiet: ($quiet == "true")} else {} end' \
     <<<"$INPUT") || return 0
   curl -q -s -m 2 -o /dev/null -X POST https://ome.jaehho.com/hooks/session \
     -H @<(printf 'Authorization: Bearer %s\n' "$token") \
@@ -661,6 +685,14 @@ case "$EVENT" in
   *) exit 0 ;;
 esac
 
+# A quiet session's Notification still toasts until ome reads quiet: until
+# then ome pushes a wait to the phone when its post says the laptop did not
+# show it.
+if [[ "$OME_QUIET" == true && "$EVENT" != Notification ]]; then
+  log "skip event=$EVENT pane=${TMUX_PANE:-none} reason=quiet-session"
+  exit 0
+fi
+
 # ── Resolve source window + tmux pane (for notification focus) ────────────────
 resolve_window_address() {
   local clients pid
@@ -749,8 +781,6 @@ if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
   done
 fi
 
-TMUX_SOCKET="${TMUX:-}"
-TMUX_SOCKET="${TMUX_SOCKET%%,*}"
 # The pane id (%N), never session:window.pane: renumber-windows shifts
 # indexes when a window closes, so an index target ends up naming
 # another window or, once missing, the current pane.
