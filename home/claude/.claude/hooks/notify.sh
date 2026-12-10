@@ -604,6 +604,12 @@ if [[ "${1:-}" == "alert" ]]; then
   exit 0
 fi
 
+# When this hook started, on this host's clock, which is also the clock of
+# Claude Code's session registry. ome ends a wait when the registry says the
+# session's status changed after it, and the post below can reach ome
+# seconds later (it goes as the hook ends, after the toast): timed by its
+# arrival, an answer given while the hook ran would keep the wait (ome#43).
+HOOK_AT_MS=$(date +%s%3N)
 INPUT=$(cat)
 EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // empty')
 TMUX_SOCKET="${TMUX:-}"
@@ -660,9 +666,9 @@ post_to_ome() {
   [[ -r "$token_file" ]] || return 0
   token=$(<"$token_file")
   body=$(jq -c --arg host "$(uname -n)" --arg laptop "$laptop" \
-    --arg quiet "$OME_QUIET" \
+    --arg quiet "$OME_QUIET" --arg at_ms "$HOOK_AT_MS" \
     '{host: $host, session_id, hook_event_name, notification_type, title,
-      message, cwd}
+      message, cwd, at_ms: ($at_ms | tonumber? // null)}
      + if .hook_event_name == "StopFailure"
        then {error, message: .last_assistant_message} else {} end
      + if $laptop != "" then {laptop: $laptop} else {} end

@@ -1,7 +1,7 @@
 """notify.sh's post to ome's /hooks/session keeps the fields ome reads.
 
 ome reads host, session_id, hook_event_name, notification_type, title,
-message, cwd, laptop and quiet (`read_hook_event` in ome's src/ome/sessions.py), and
+message, cwd, laptop, quiet and at_ms (`read_hook_event` in ome's src/ome/sessions.py), and
 its "limited" state reads a StopFailure's error and message. ome runs on
 another host and ignores a field it does not get, so a jq edit that
 drops one fails nowhere. Stop's last_assistant_message is Claude's reply
@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -120,6 +121,7 @@ exec {curl} "${{args[@]}}"
         }
 
     def post_for(self, event):
+        self.started_ms = time.time_ns() // 1_000_000
         subprocess.run(
             [str(SCRIPT)],
             input=json.dumps(event),
@@ -152,8 +154,16 @@ exec {curl} "${{args[@]}}"
                 "cwd": CWD,
                 "error": "rate_limit",
                 "quiet": False,
+                "at_ms": body["at_ms"],
             },
         )
+
+    def test_the_post_says_when_the_hook_started(self):
+        # ome times a wait by this, not by when the post reached it (ome#43).
+        body = self.post_for(hook_input("Stop", stop_hook_active=False))
+        self.assertIsInstance(body["at_ms"], int)
+        self.assertGreaterEqual(body["at_ms"], self.started_ms)
+        self.assertLessEqual(body["at_ms"], time.time_ns() // 1_000_000)
 
     def test_stop_posts_no_reply_text(self):
         body = self.post_for(
