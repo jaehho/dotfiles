@@ -144,6 +144,11 @@ hl.on("hyprland.start", function()
     -- btop, started windowless in its own tmux session so Ctrl+Shift+Escape
     -- opens it with its graphs' history (hypr-btop-toggle).
     hl.exec_cmd("~/.local/bin/hypr-btop-toggle start")
+
+    -- The Trash empties itself of what was trashed over 30 days ago
+    -- (GNOME's default age; its own setting needs gnome-settings-daemon).
+    -- At login rather than on a timer, since dotfiles holds no timers (#131).
+    hl.exec_cmd("trash-empty -f 30")
 end)
 
 -------------------------------
