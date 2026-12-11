@@ -2,49 +2,20 @@
 # hypridle condition_cmd for the idle-suspend listener. Exit 0 allows
 # `systemctl suspend`; non-zero defers it.
 #
-# Four things defer it:
+# Two things defer it, and nothing else (issue #135):
 #
 # - stay awake (hypr-idle-toggle's hypr-lid-inhibit inhibitor, as logind
 #   lists it): stay awake blocks suspend and nothing else, so the screen
 #   still dims and turns off.
-# - the charger: a Mains supply online, here ADP1 (issue #111). Only
-#   Mains, as battery-log reads it, and not systemd-ac-power: that counts
-#   the USB-C ucsi nodes, which once reported online=1 with no charger in
-#   (2026-08-27), and calls a machine with no supply online "on AC". The
-#   gate this replaces went stale when the charger came out; hypridle's
-#   condition_retry now asks again every minute, so a pulled charger
-#   lets an idle machine sleep within one.
-# - steno recording a meeting you started by hand, or finishing the notes
-#   of any meeting, lid open or not. A room meeting has no call app and
-#   often no typing, so nothing else marks the machine as in use. A call
-#   steno detected on its own is not deferred: an open mic left in a tab
-#   would otherwise hold the machine awake. Finishing ends on its own
-#   (steno gives up on notes after 30 minutes).
 # - a Claude session mid-turn (status "busy") with the lid open, so a long
 #   turn is not cut by the idle timer. A session sitting at a prompt must
-#   not block sleep.
+#   not block sleep, and closing the lid still suspends.
 #
-# Lid close is logind's HandleLidSwitch and is not gated here.
-#
-# steno is asked through its CLI (docs/app-contract.md); steno's
-# contract/ pins `class` and `manual` for this reader. Missing, slow or
-# failing, it counts as not recording. Claude status lives in
-# ~/.claude/sessions/<pid>.json (written by Claude Code).
+# Lid close is logind's HandleLidSwitch and is not gated here. Claude
+# status lives in ~/.claude/sessions/<pid>.json (written by Claude Code).
 
 if systemd-inhibit --list --no-legend --no-pager 2>/dev/null |
     awk '$1 == "hypr-lid-inhibit" { held = 1 } END { exit !held }'; then
-    exit 1
-fi
-
-for supply in "${POWER_SUPPLY_DIR:-/sys/class/power_supply}"/*; do
-    if [[ $(<"$supply/type") == Mains && $(<"$supply/online") == 1 ]]; then
-        exit 1
-    fi
-done 2>/dev/null
-
-if bar=$(timeout 5 steno bar --once 2>/dev/null) &&
-    jq -e '.class == "finalizing" or (.class == "recording" and .manual == true)' \
-        <<<"$bar" >/dev/null 2>&1; then
     exit 1
 fi
 
@@ -54,6 +25,6 @@ for f in "$HOME"/.claude/sessions/*.json; do
     [[ $status == busy && $pid =~ ^[0-9]+$ && -d /proc/$pid ]] || continue
     while read -r _ state; do
         [[ $state == open ]] && exit 1
-    done < <(cat /proc/acpi/button/lid/*/state 2>/dev/null)
+    done < <(cat "${LID_DIR:-/proc/acpi/button/lid}"/*/state 2>/dev/null)
 done
 exit 0
