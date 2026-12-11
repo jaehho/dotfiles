@@ -82,7 +82,7 @@ Lead with effect sizes in the result's own units, each with an interval (a boots
 
 ## Math
 
-Display math is a definition or a claim, never decoration. Define every symbol, with its domain, before the display. A bare equation gets its hypotheses and a justification, or is dropped. No program notation (`s.pre`) and one meaning per symbol across the project. If a display only restates a line of dataframe code, use prose.
+State each quantity and claim the text rests on in math, so that it cannot be misread, even where the code computes it in one line, and set prose beside it that gives the intuition (what the quantity measures, why it behaves as it does) without restating the math in words. Display math is a definition or a claim, never decoration. Name every symbol, with its domain, before the display; a function or notation standard in the field (the standard normal distribution function, the indicator function) is named, not explained. A bare equation gets its hypotheses and a justification, or is dropped. No program notation (`s.pre`) and one meaning per symbol across the project.
 
 ## Citations
 
