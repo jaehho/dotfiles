@@ -17,7 +17,7 @@ The working tree holds live publication work only. Nothing finished is kept in i
 - Notebooks: keep the module docstring on one line, since marimo 0.23 (installed here) finds a notebook only when `import marimo` is in its first 512 bytes. Notebooks derive `root` from `Path(__file__).resolve()` so figures land in `<repo>/figures/`; fix the parent depth when moving one.
 - The Merk 2022 STN-LFP corpus is not vendored: `nfe.lfp.dataset_root()` reads `$NFE_LFP_ROOT`, else `~/data/merk2022` (`doi:10.7910/DVN/IO2FLM`).
 - LaTeX `%` comments hold derivation notes, Razavi references, and verification thoughts.
-- Citations: Razavi refs are `§<section>, Eq. (<n>), p. <page>` (*Design of Analog CMOS Integrated Circuits*, 2nd ed., Zotero `YD6A9AIB`). Papers are `<First author> <year> <venue>` plus the Zotero key, e.g. `Fan 2011 JSSC [UF3SHXPW]`.
+- Citations: Razavi refs are `§<section>, Eq. (<n>), p. <page>` (*Design of Analog CMOS Integrated Circuits*, 2nd ed., Zotero `YD6A9AIB`). Papers are `<First author> <year> <venue>` plus the Zotero key, e.g. `Fan 2011 JSSC [ZDZJ7USP]`.
 - After `make paper`, or building any document with figures, look at each changed page as rendered and check its figure numbers against the prose.
 - **Slide density (presentation decks):** slides carry terse bullet fragments, labels, equations, diagrams, tables, and numeric anchors only; move narrative phrasing, transitions, and explanations into `#pdfpc.speaker-note(...)` blocks (leave appendix/backup slides unless asked).
 
