@@ -2,6 +2,10 @@
 # hypridle condition_cmd for the idle-suspend listener. Exit 0 allows
 # `systemctl suspend`; non-zero defers it.
 #
+#   hypr-suspend-ok         exit 1 at the first gate that defers
+#   hypr-suspend-ok --why   print every gate that defers, one line each
+#                           (hypr-sleep-blockers reads this for the bar)
+#
 # Four things defer it:
 #
 # - stay awake (hypr-idle-toggle's hypr-lid-inhibit inhibitor, as logind
@@ -31,29 +35,49 @@
 # failing, it counts as not recording. Claude status lives in
 # ~/.claude/sessions/<pid>.json (written by Claude Code).
 
+why=0
+[[ $1 == --why ]] && why=1
+deferred=0
+
+# defer <reason>: with --why, print it and check the rest.
+defer() {
+    deferred=1
+    (( why )) || exit 1
+    echo "$1"
+}
+
 if systemd-inhibit --list --no-legend --no-pager 2>/dev/null |
     awk '$1 == "hypr-lid-inhibit" { held = 1 } END { exit !held }'; then
-    exit 1
+    defer "Stay awake"
 fi
 
 for supply in "${POWER_SUPPLY_DIR:-/sys/class/power_supply}"/*; do
     if [[ $(<"$supply/type") == Mains && $(<"$supply/online") == 1 ]]; then
-        exit 1
+        defer "Charger in"
+        break
     fi
 done 2>/dev/null
 
 if bar=$(timeout 5 steno bar --once 2>/dev/null) &&
     jq -e '.class == "finalizing" or (.class == "recording" and .manual == true)' \
         <<<"$bar" >/dev/null 2>&1; then
-    exit 1
+    defer "steno recording or finishing a meeting"
 fi
 
-shopt -s nullglob
-for f in "$HOME"/.claude/sessions/*.json; do
-    read -r pid status < <(jq -r '[.pid // "", .status // ""] | @tsv' "$f" 2>/dev/null) || continue
-    [[ $status == busy && $pid =~ ^[0-9]+$ && -d /proc/$pid ]] || continue
-    while read -r _ state; do
-        [[ $state == open ]] && exit 1
-    done < <(cat /proc/acpi/button/lid/*/state 2>/dev/null)
-done
-exit 0
+claude_busy() {
+    local f pid status state
+    shopt -s nullglob
+    for f in "$HOME"/.claude/sessions/*.json; do
+        read -r pid status < <(jq -r '[.pid // "", .status // ""] | @tsv' "$f" 2>/dev/null) || continue
+        [[ $status == busy && $pid =~ ^[0-9]+$ && -d /proc/$pid ]] || continue
+        while read -r _ state; do
+            [[ $state == open ]] && return 0
+        done < <(cat /proc/acpi/button/lid/*/state 2>/dev/null)
+    done
+    return 1
+}
+if claude_busy; then
+    defer "A Claude session is busy"
+fi
+
+exit "$deferred"

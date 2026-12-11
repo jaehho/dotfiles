@@ -1,8 +1,8 @@
 // Things that want attention, as waybar's group/status: the tray behind
-// its chevron, who is using the screen or the mic, stay-awake,
-// notifications, dash's alerts, a pending reboot and failed units. All
-// but the chevron, stay-awake and the bell hide while they have nothing
-// to say.
+// its chevron, who is using the screen or the mic, stay-awake, what
+// keeps the laptop from suspending, notifications, dash's alerts, a
+// pending reboot and failed units. All but the chevron, stay-awake and
+// the bell hide while they have nothing to say.
 //
 // The tray is a grid grown out of the right island (TrayGrid.qml),
 // opened from the chevron by resting the pointer on it, a click or
@@ -16,6 +16,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
+import Quickshell.Services.UPower
 import Quickshell.Widgets
 
 Row {
@@ -34,6 +35,10 @@ Row {
     function probeAwake() {
         awakeProbe.running = true;
         awakeRecheck.restart();
+    }
+
+    function probeSleepless() {
+        sleeplessProbe.running = true;
     }
 
     function run(command) {
@@ -201,7 +206,69 @@ Row {
         Timer {
             id: awakeRecheck
             interval: 1500
-            onTriggered: awakeProbe.running = true
+            onTriggered: {
+                awakeProbe.running = true;
+                attention.probeSleepless();
+            }
+        }
+    }
+
+    // Shown only while closing the lid or leaving it idle would not
+    // suspend the laptop; the tip names each reason and what it stops
+    // (hypr-sleep-blockers). A click shows the tip at once, for touch.
+    BarButton {
+        id: sleepless
+
+        property var reasons: []
+
+        readonly property var stops: ({
+                paused: "idle paused, screen stays on",
+                refused: "idle suspend refused",
+                deferred: "idle suspend deferred"
+            })
+
+        visible: reasons.length > 0
+        bar: attention.bar
+        icon: "bedtime_off"
+        fill: 1
+        tint: attention.colors.orange
+        tip: ["Won't suspend"].concat(reasons.map(r => `${r.who}: ${[r.lid ? "lid close" : "", sleepless.stops[r.idle] ?? ""].filter(s => s !== "").join(", ")}`)).join("\n")
+        onClicked: attention.bar.tipFor = sleepless
+
+        Process {
+            id: sleeplessProbe
+            command: [attention.bin + "hypr-sleep-blockers", "--json"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    try {
+                        sleepless.reasons = JSON.parse(text);
+                    } catch (error) {}
+                }
+            }
+        }
+
+        Timer {
+            running: true
+            triggeredOnStart: true
+            interval: 15000
+            repeat: true
+            onTriggered: attention.probeSleepless()
+        }
+
+        // The charger and a monitor are reasons too; look again as soon
+        // as either comes or goes.
+        Connections {
+            target: UPower
+            function onOnBatteryChanged() {
+                attention.probeSleepless();
+            }
+        }
+
+        Connections {
+            target: Quickshell
+            function onScreensChanged() {
+                attention.probeSleepless();
+            }
         }
     }
 
