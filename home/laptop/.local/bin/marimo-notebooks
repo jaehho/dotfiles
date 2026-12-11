@@ -2,6 +2,12 @@
 # marimo-notebooks [URL]: marimo notebooks in a Firefox window of their
 # own, one tab per notebook, apart from the browser's pages.
 #
+# URL is a page of a local marimo server, or a link to a notebook,
+# marimo:///<absolute path>#<heading's anchor>, which marimo-servers
+# (home/laptop) resolves to the server serving the notebook's checkout,
+# starting one when none does. That server is printed to stdout as JSON
+# before the tab opens, for nvim's <leader>tp to follow.
+#
 # Firefox Developer Edition on a profile of its own, with the toolbars
 # hidden and the tab bar kept. Its tabctl extension runs with
 # TABCTL_INSTANCE set, so `tabctl --instance marimo-notebooks` reaches
@@ -107,6 +113,12 @@ close_with_server() {
     setsid -f flock --nonblock "$lock" bash -c 'close_tabs_on_port "$@"' _ "$port" $pids \
         </dev/null >>"$log" 2>&1
 }
+
+if [[ ${1-} == marimo:* ]]; then
+    server=$(marimo-servers open "$1")
+    printf '%s\n' "$server"
+    set -- "$(jq -r .url <<<"$server")"
+fi
 
 if [ $# -gt 0 ]; then
     close_with_server "$1"

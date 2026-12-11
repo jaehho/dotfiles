@@ -7,3 +7,4 @@ Icon=firefox-developer-edition
 Terminal=false
 Categories=Development;
 StartupWMClass=marimo-notebooks
+MimeType=x-scheme-handler/marimo;
