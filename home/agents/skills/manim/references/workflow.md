@@ -9,7 +9,7 @@ The order matters because each pass costs more to render than the one before: a 
 ## Keyframes
 
 - Write what the viewer should know at the end that they did not know at the start, in one sentence.
-- List the keyframes in order: the held states the viewer stops on. A keyframe is one idea, so its caption needs no "and"; give it no caption where the picture says it alone. For each, write its caption, what is on screen, the transition into it (what moves), and its notes (what is drawn, its source, and the detail too dense to show). A run of keyframes under one camera framing is a shot.
+- List the keyframes in order: the held states the viewer stops on. A keyframe is one idea, so its caption needs no "and"; it says what this keyframe shows that the others don't, as briefly as it can, and leaves general concepts to the text around the video. Give it no caption where the picture says it alone. For each, write its caption, what is on screen, the transition into it (what moves), and its notes (what is drawn, its source, and the detail too dense to show). A run of keyframes under one camera framing is a shot.
 - Write this where the project keeps plans: the scene module's docstring, or `plan.md` beside a multi-scene video.
 - Ask the user, before writing code, only what the keyframes depend on that you cannot decide yourself; show the plan with the first stills.
 
