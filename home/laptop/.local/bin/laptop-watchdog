@@ -2,13 +2,14 @@
 # Polls CPU temp + lid state, alerts his phone through ome (laptop-alert) on:
 #   - Critical:    CPU >= 95°C sustained for >= 60s (filters turbo spikes)
 #   - Bag risk:    lid closed AND CPU >= 80°C sustained for >= 60s
-#   - Stay-awake:  lid shut with hypr-idle-toggle's stay awake on and
-#                  nothing docked, where logind would have suspended and
-#                  hypridle locked: lock the session and warn, once on
-#                  entering that state (lid closed, or undocked with the
-#                  lid shut). Docked (a dock, or an external display),
-#                  logind ignores the lid anyway (HandleLidSwitchDocked),
-#                  so closing it at a desk neither locks nor warns.
+#   - Stay-awake:  lid shut with hypr-idle-toggle's stay awake on, where
+#                  logind would have suspended and hypridle locked, and no
+#                  dock or external display: lock the session and warn,
+#                  once on entering that state (lid closed, or the last
+#                  display unplugged with the lid shut). logind suspends
+#                  on lid close docked too (#135); a dock or a display
+#                  here only means a desk, not a bag, so closing the lid
+#                  at a desk to keep working neither locks nor warns.
 # Hysteresis re-arms each alert after temp drops 5°C below threshold for 5 min.
 # An alert ome did not take (no network, ome restarting) is sent again at
 # most once a minute while its condition holds.
@@ -63,8 +64,8 @@ stay_awake_on() {
         awk '$1 == "hypr-lid-inhibit" { held = 1 } END { exit !held }'
 }
 
-# logind's own docked test, the one HandleLidSwitchDocked goes by: a dock,
-# or an enabled external display connected. Unknown counts as undocked.
+# logind's own docked test: a dock, or an enabled external display
+# connected. Unknown counts as undocked.
 docked() {
     [[ $(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
         org.freedesktop.login1.Manager Docked 2>/dev/null) == "b true" ]]
@@ -86,7 +87,7 @@ while :; do
     temp=$(read_cpu_temp)
     lid=$(read_lid)
 
-    # Stay awake with the lid shut and nothing docked: logind would have
+    # Stay awake with the lid shut, away from a desk: logind would have
     # suspended, and hypridle locked before it. Lock and warn on entering.
     bag=0
     if [[ "$lid" == "closed" ]] && stay_awake_on && ! docked; then
