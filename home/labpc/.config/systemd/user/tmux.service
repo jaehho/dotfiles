@@ -1,0 +1,15 @@
+# A tmux server from boot. WSL starts with nobody signed in, and ome's
+# session bridge opens Claude sessions only in a running server (ome#78).
+# A window the bridge opens takes this server's PATH (dotfiles#115), so
+# it carries ~/.local/bin. The Arch wiki's tmux autostart unit, as a user
+# service: `systemctl --user enable --now tmux`.
+[Unit]
+Description=tmux server, started at boot
+
+[Service]
+Type=forking
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin
+ExecStart=/usr/bin/tmux new-session -d -s main
+
+[Install]
+WantedBy=default.target

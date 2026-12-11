@@ -64,6 +64,8 @@ cd ~/dotfiles
 stow --no-folding --ignore='btop\.conf' -d home -t ~ tmux nvim fish git theme agents claude labpc
 ```
 
+Its package also holds a tmux server that starts at boot (`systemctl --user enable --now tmux`), since nobody signs in there and ome's session bridge starts Claude sessions only in a running server.
+
 On every machine, the first interactive fish of each day runs `dotfiles-pull` in the background: it fast-forwards, restows the machine's packages (wonlab's list and ignores are in `home/wonlab/.config/fish/conf.d/wonlab.fish`, labpc's in `home/labpc/.config/fish/conf.d/labpc.fish`; the laptop's default is every package but those two), and runs `Lazy! restore` when the lockfile changed. If both machines committed since the last pull, the pull fails and every shell says so until `git pull --rebase` fixes it. Ubuntu has no `delta` or `bat` without sudo, so their release binaries are in `~/.local/bin`, with `fd` linking `fdfind`.
 
 ## Agents (Claude Code)
