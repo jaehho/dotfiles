@@ -7,9 +7,6 @@ return {
     opts = {
       restriction_mode = 'hint',
       disable_mouse = false,
-      -- hardtime writes each message to its log before calling this, so a
-      -- no-op silences the popups and the report still has every entry.
-      callback = function() end,
       -- Disabled keys are blocked in every restriction_mode, so the arrows
       -- move to restricted_keys, where a fast streak of them is logged.
       disabled_keys = {
