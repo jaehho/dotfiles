@@ -1,10 +1,29 @@
 -- Coding extras not covered by LazyVim defaults (mini.pairs / ts-comments are core).
 return {
-  { -- Discourage repeated hjkl and other bad habits
+  { -- Track bad habits (repeated hjkl, arrow keys, slow motions) without blocking; `:Hardtime report` counts them
     'm4xshen/hardtime.nvim',
     lazy = false,
     dependencies = { 'MunifTanjim/nui.nvim' },
     opts = {
+      restriction_mode = 'hint',
+      disable_mouse = false,
+      -- hardtime writes each message to its log before calling this, so a
+      -- no-op silences the popups and the report still has every entry.
+      callback = function() end,
+      -- Disabled keys are blocked in every restriction_mode, so the arrows
+      -- move to restricted_keys, where a fast streak of them is logged.
+      disabled_keys = {
+        ['<Up>'] = false,
+        ['<Down>'] = false,
+        ['<Left>'] = false,
+        ['<Right>'] = false,
+      },
+      restricted_keys = {
+        ['<Up>'] = { '', 'i' },
+        ['<Down>'] = { '', 'i' },
+        ['<Left>'] = { '', 'i' },
+        ['<Right>'] = { '', 'i' },
+      },
       disabled_filetypes = {
         typr = true,
       },
