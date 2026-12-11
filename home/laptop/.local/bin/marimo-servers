@@ -1,0 +1,914 @@
+#!/usr/bin/env python3
+"""The marimo editors that serve notebooks: one per folder, each stopped once idle.
+
+    marimo-servers open TARGET         find or start the server for a notebook; print it as JSON
+    marimo-servers status              every registered server, and what keeps each of ours running
+    marimo-servers prune [--dry-run]   delete registry entries whose process is gone
+    marimo-servers serve DIR           the main process of a server this tool started
+
+TARGET is a notebook's path or a link to it, marimo:///<absolute path>#<heading's anchor>.
+marimo-notebooks takes the link from kitty, xdg-open and nvim's <leader>tp, and opens the
+printed URL in its window.
+
+A server is found in marimo's registry ($XDG_STATE_HOME/marimo/servers), where every
+`marimo edit --no-token` writes its PID and port. `open` uses one that covers the notebook
+within the notebook's own project, so a worktree's link opens that worktree's checkout,
+whoever started the server; an agent's test server is left to the agent. Without one,
+`open` starts a systemd user unit, marimo-serve-<folder, escaped>.service, which serves
+the project's notebooks/ folder (or the project) from the project's .venv. The unit's name
+and a lock beside it keep it to one server per folder, and its cgroup takes the kernels
+down with it. A click gets a desktop notice while a server starts, or when it fails.
+
+The unit's main process is `serve`, which runs marimo and, every minute, looks at who uses
+it. marimo's own --timeout cannot tell: it counts HTTP requests, and the page polls only
+while it is visible, so a notebook in a background tab looks idle within a minute, and a
+long run with no tab would be stopped. `serve` instead reads:
+
+- marimo's host API: a run queued or running, and a notebook with unsaved changes (an edit
+  typed in the page counts, run or not; autosave is off). Either keeps the server.
+- connections to its port: a page open in any browser, nvim's follow.
+- the marimo-notebooks window (tabctl, Hyprland): a tab of it on show in a window that a
+  monitor shows, or a background tab of it that was used since the last check (Firefox's
+  lastAccessed is when a tab was last left, and "now" for the tab on show in each window).
+
+It stops marimo after NOTHING_OPEN_LIMIT_S with no run, connection or tab, after
+UNREAD_LIMIT_S in which no tab of it was looked at, or a minute after its folder is gone.
+Idle time counts awake time only (CLOCK_MONOTONIC), so a suspend adds none. A check that
+fails blocks the stop it would decide without adding to idle time. A server whose marimo
+has no host API (it writes no host record) is never stopped for being idle, since its
+runs and unsaved changes cannot be seen. Servers this tool did not start it never stops;
+`status` shows them.
+"""
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import NamedTuple
+
+# The Firefox window of marimo-notebooks: its tabctl instance and its Hyprland class.
+WINDOW = "marimo-notebooks"
+UNIT_PREFIX = "marimo-serve-"
+# A coding agent's commands inherit a variable naming the agent, which a server keeps
+# after the agent's shell is gone: AI_AGENT (a cross-agent convention Claude Code sets),
+# CLAUDECODE, and Codex's CODEX_THREAD_ID.
+AGENT_VARIABLES = ("AI_AGENT", "CLAUDECODE", "CODEX_THREAD_ID")
+# Options of `marimo edit` and `marimo run` that take a value (marimo 0.26).
+VALUE_OPTIONS = frozenset(
+    {
+        "-p", "--port", "--host", "--proxy", "--base-url", "--token-password",
+        "--token-password-file", "--allow-origins", "--session-ttl", "--timeout",
+        "--config", "--asset-url", "--container-engine", "--profile-dir",
+        "--remote-url", "--server-startup-command", "--sandbox",
+    }
+)  # fmt: skip
+# Where the caller looks for servers and tabs, which the unit must use too; systemd
+# gives a unit its manager's environment, not the caller's.
+FORWARDED_VARIABLES = (
+    "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME", "MARIMO_NOTEBOOKS_PROFILE",
+)  # fmt: skip
+# Set by a caller that shows its own progress, such as nvim.
+QUIET_VARIABLE = "MARIMO_SERVERS_QUIET"
+# marimo registers about 3 s after launch, later on a cold cache.
+START_TIMEOUT_S = 30
+START_POLL_S = 0.2
+NOTICE_MS = 5000
+CHECK_INTERVAL_S = 60
+NOTHING_OPEN_LIMIT_S = 30 * 60
+UNREAD_LIMIT_S = 12 * 60 * 60
+# A rebase or a branch switch can take a folder away for a moment.
+FOLDER_GONE_LIMIT_S = 60
+STOP_WAIT_S = 20
+PROBE_TIMEOUT_S = 5
+ACTIVE_RUN_STATES = frozenset({"queued", "running"})
+UNIT_RUNNING_STATES = frozenset({"active", "activating", "reloading"})
+# Headers that name the short-lived attachment a check makes to read a notebook's runs.
+CHECK_HEADERS = {"Marimo-Attachment-Kind": "idle-check", "Marimo-Attachment-Name": "marimo-servers"}
+
+
+class RegistryEntry(NamedTuple):
+    path: Path
+    pid: int
+    host: str
+    port: int
+    base_url: str
+    version: str
+
+
+class Server(NamedTuple):
+    """A live registered server: `root` is the folder it serves, or `only_file` the
+    notebook; `unit` is this tool's unit it runs in, else None."""
+
+    entry: RegistryEntry
+    root: str | None
+    only_file: str | None
+    unit: str | None
+    by_agent: bool
+
+
+class Match(NamedTuple):
+    server: Server
+    file_key: str
+
+
+class Target(NamedTuple):
+    path: str
+    fragment: str
+
+
+class Tab(NamedTuple):
+    url: str
+    active: bool
+    last_accessed_ms: int
+    window_title: str
+
+
+class HostState(NamedTuple):
+    run_active: bool
+    unsaved: tuple[str, ...]
+
+
+class Signals(NamedTuple):
+    """What `serve` saw in one check; None where the check failed. `host_api` is False
+    when the server publishes no host record, and `host` is then None too."""
+
+    host_api: bool
+    host: HostState | None
+    connections: int | None
+    tabs: tuple[Tab, ...] | None
+    visible_titles: frozenset[str] | None
+    folder_exists: bool
+
+
+class Activity(NamedTuple):
+    """True or False, or None where a failed check leaves it unknown."""
+
+    busy: bool | None
+    unsaved: tuple[str, ...] | None
+    open: bool | None
+    read: bool | None
+    folder_exists: bool
+    host_api: bool
+
+
+class Idle(NamedTuple):
+    """Monotonic times of the last check that found the server open, and read, and of
+    the first check that found its folder gone."""
+
+    last_open: float
+    last_read: float
+    gone_since: float | None
+
+
+class Decision(NamedTuple):
+    idle: Idle
+    stop_reason: str | None
+
+
+class ProbeError(Exception):
+    pass
+
+
+# ---- paths and environment
+
+
+def xdg_dir(environ: dict, name: str, fallback: str) -> Path:
+    value = environ.get(name)
+    return Path(value) if value else Path(environ["HOME"]) / fallback
+
+
+def runtime_dir(environ: dict) -> Path:
+    value = environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(value) / "marimo-servers"
+
+
+def marimo_state_dir(environ: dict) -> Path:
+    return xdg_dir(environ, "XDG_STATE_HOME", ".local/state") / "marimo"
+
+
+def notebooks_profile(environ: dict) -> Path:
+    value = environ.get("MARIMO_NOTEBOOKS_PROFILE")
+    return Path(value) if value else xdg_dir(environ, "XDG_DATA_HOME", ".local/share") / WINDOW
+
+
+def parse_target(target: str) -> Target:
+    """A notebook path from a path or a marimo:///<absolute path>#<anchor> link."""
+    if not target.startswith("marimo:"):
+        return Target(os.path.realpath(target), "")
+    link = urllib.parse.urlsplit(target)
+    if link.netloc not in ("", "localhost") or not link.path.startswith("/"):
+        raise SystemExit(f"marimo-servers: not a marimo:///<absolute path> link: {target}")
+    return Target(os.path.realpath(urllib.parse.unquote(link.path)), link.fragment)
+
+
+def find_project_dirs(path: str) -> tuple[str, str]:
+    """The project root holding a notebook (nearest folder with pyproject.toml or .venv)
+    and the folder its server serves: the root's notebooks/ when the notebook is in it, so
+    a ?file= link resolves from there, else the root."""
+    start = Path(path).parent
+    root = next(
+        (d for d in (start, *start.parents) if (d / "pyproject.toml").exists() or (d / ".venv").exists()),
+        start,
+    )
+    notebooks = root / "notebooks"
+    if Path(path).is_relative_to(notebooks):
+        return str(root), str(notebooks)
+    return str(root), str(root)
+
+
+def name_unit(serve_dir: str) -> str:
+    escaped = subprocess.run(
+        ["systemd-escape", "--path", serve_dir], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    return f"{UNIT_PREFIX}{escaped}.service"
+
+
+# ---- the registry
+
+
+def read_registry(servers_dir: Path) -> list[RegistryEntry]:
+    entries = []
+    for path in sorted(servers_dir.glob("*.json")):
+        try:
+            data = json.loads(path.read_text())
+            entries.append(
+                RegistryEntry(
+                    path, int(data["pid"]), str(data.get("host") or ""), int(data["port"]),
+                    str(data.get("base_url") or ""), str(data.get("version") or ""),
+                )
+            )  # fmt: skip
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return entries
+
+
+def parse_listening(ss_output: str) -> dict[int, set[int]]:
+    """Local port to the PIDs listening on it, from `ss -Htlnp`."""
+    ports: dict[int, set[int]] = {}
+    for line in ss_output.splitlines():
+        fields = line.split()
+        if len(fields) < 4:
+            continue
+        port = fields[3].rpartition(":")[2]
+        if port.isdigit():
+            ports.setdefault(int(port), set()).update(int(p) for p in re.findall(r"pid=(\d+)", line))
+    return ports
+
+
+def read_listening() -> dict[int, set[int]]:
+    return parse_listening(subprocess.run(["ss", "-Htlnp"], check=False, capture_output=True, text=True).stdout)
+
+
+def find_served_operand(tokens: list[str]) -> str | None:
+    """The NAME of `marimo edit [NAME]` or `marimo run [NAME]` in a command line. The
+    subcommand must follow the marimo (or marimo-writelog) token, so the `run` of a
+    `uv run` wrapper is not taken for it."""
+    for i, token in enumerate(tokens[1:], start=1):
+        previous = os.path.basename(tokens[i - 1])
+        if token in ("edit", "run") and previous in ("marimo", "marimo-writelog"):
+            rest = iter(tokens[i + 1 :])
+            for argument in rest:
+                if not argument.startswith("-"):
+                    return argument
+                if argument in VALUE_OPTIONS:
+                    next(rest, None)
+            return None
+    return None
+
+
+def describe_server(entry: RegistryEntry, *, proc: Path = Path("/proc")) -> Server:
+    process = proc / str(entry.pid)
+    tokens = (process / "cmdline").read_bytes().split(b"\0")
+    tokens = [t.decode(errors="replace") for t in tokens if t]
+    cwd = os.path.realpath(process / "cwd")
+    operand = find_served_operand(tokens)
+    served = os.path.realpath(os.path.join(cwd, operand)) if operand else cwd
+    is_file = operand is not None and (os.path.isfile(served) or served.endswith((".py", ".md")))
+    environ = b"\0" + (process / "environ").read_bytes()
+    by_agent = any(b"\0" + name.encode() + b"=" in environ for name in AGENT_VARIABLES)
+    return Server(
+        entry,
+        root=None if is_file else served,
+        only_file=served if is_file else None,
+        unit=read_unit(entry.pid, proc=proc),
+        by_agent=by_agent,
+    )
+
+
+def read_unit(pid: int, *, proc: Path = Path("/proc")) -> str | None:
+    """This tool's unit that a process runs in, from its cgroup."""
+    try:
+        cgroup = (proc / str(pid) / "cgroup").read_text()
+    except OSError:
+        return None
+    name = cgroup.strip().rpartition("/")[2]
+    return name if name.startswith(UNIT_PREFIX) and name.endswith(".service") else None
+
+
+def read_live_servers(environ: dict) -> list[Server]:
+    """Registered servers whose PID still listens on their port; a PID reused by another
+    process does not."""
+    listening = read_listening()
+    servers = []
+    for entry in read_registry(marimo_state_dir(environ) / "servers"):
+        if entry.pid in listening.get(entry.port, ()):
+            try:
+                servers.append(describe_server(entry))
+            except OSError:
+                continue
+    return servers
+
+
+def pick_server(path: str, project_root: str, servers: list[Server]) -> Match | None:
+    """The server that covers `path` from within its project, deepest root first."""
+    best, best_depth = None, -1
+    for server in servers:
+        if server.by_agent:
+            continue
+        if server.only_file == path:
+            depth, file_key = 0, path
+        elif server.root and _is_within(path, server.root) and _is_within(server.root, project_root):
+            depth, file_key = len(server.root), os.path.relpath(path, server.root)
+        else:
+            continue
+        if depth > best_depth:
+            best, best_depth = Match(server, file_key), depth
+    return best
+
+
+def _is_within(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+
+def format_url_host(host: str) -> str:
+    if host in ("", "*", "0.0.0.0", "::", "localhost"):
+        return "127.0.0.1"
+    return f"[{host}]" if ":" in host and not host.startswith("[") else host
+
+
+def describe_match(match: Match, fragment: str) -> dict:
+    entry = match.server.entry
+    url = f"http://{format_url_host(entry.host)}:{entry.port}{entry.base_url}/?file="
+    url += urllib.parse.quote(match.file_key, safe="")
+    if fragment:
+        url += f"#{fragment}"
+    return {
+        "pid": entry.pid,
+        "host": entry.host,
+        "port": entry.port,
+        "base_url": entry.base_url,
+        "version": entry.version,
+        "root": match.server.root,
+        "file_key": match.file_key,
+        "unit": match.server.unit,
+        "url": url,
+    }
+
+
+# ---- open
+
+
+def build_marimo_command(*, root: str, serve_dir: str, writelog: str | None) -> list[str]:
+    """`marimo edit --watch` from the project's .venv. --watch makes an nvim save patch
+    and run the changed cells; --no-token registers the server and keeps ?file= links
+    free of a login page; --headless keeps marimo from opening its own tab.
+    marimo-writelog (home/bin) logs each write to a notebook and what made it."""
+    venv = Path(root) / ".venv/bin"
+    if (venv / "marimo").exists():
+        marimo = [str(venv / "python"), writelog] if writelog else [str(venv / "marimo")]
+    else:
+        marimo = ["marimo"]
+    return [*marimo, "edit", "--watch", "--no-token", "--headless", serve_dir]
+
+
+def ensure_watchdog(python: Path) -> None:
+    """watchdog gives marimo's --watch real file events instead of polling."""
+    probe = "import importlib.util, sys; sys.exit(importlib.util.find_spec('watchdog') is None)"
+    if not python.exists() or subprocess.run([str(python), "-c", probe], check=False).returncode == 0:
+        return
+    install = ["uv", "pip", "install", "--quiet", "--python", str(python), "watchdog"]
+    if subprocess.run(install, check=False).returncode:
+        print("marimo-servers: installing watchdog failed; marimo --watch will poll", file=sys.stderr)
+
+
+def notify(summary: str, body: str, environ: dict) -> None:
+    """A desktop notice for a caller with no terminal and no progress of its own, such
+    as a link clicked in kitty."""
+    if environ.get(QUIET_VARIABLE) or sys.stderr.isatty() or not shutil.which("notify-send"):
+        return
+    command = ["notify-send", "--app-name", WINDOW, f"--expire-time={NOTICE_MS}", summary, body]
+    subprocess.run(command, check=False, capture_output=True)
+
+
+def start_unit(unit: str, *, root: str, serve_dir: str, environ: dict) -> None:
+    forwarded = [f"--setenv={name}={environ[name]}" for name in FORWARDED_VARIABLES if environ.get(name)]
+    started = subprocess.run(
+        [
+            "systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}",
+            f"--working-directory={root}", f"--description=marimo editor for {serve_dir}",
+            *forwarded, "--", os.path.abspath(__file__), "serve", serve_dir,
+        ],
+        check=False, capture_output=True, text=True,
+    )  # fmt: skip
+    if started.returncode:
+        raise OpenError(f"systemd-run failed: {started.stderr.strip()}")
+
+
+def read_unit_state(unit: str) -> str:
+    """systemd's ActiveState of a unit: active, activating, deactivating, inactive..."""
+    shown = subprocess.run(
+        ["systemctl", "--user", "show", "--property=ActiveState", "--value", unit],
+        check=False, capture_output=True, text=True,
+    )  # fmt: skip
+    return shown.stdout.strip() or "inactive"
+
+
+def wait_while_deactivating(unit: str) -> None:
+    """A unit that is stopping keeps its name until its last process has gone."""
+    deadline = time.monotonic() + STOP_WAIT_S + PROBE_TIMEOUT_S
+    while read_unit_state(unit) == "deactivating" and time.monotonic() < deadline:
+        time.sleep(START_POLL_S)
+
+
+def wait_for_server(unit: str, target: Target, project_root: str, environ: dict) -> Match:
+    deadline = time.monotonic() + START_TIMEOUT_S
+    while time.monotonic() < deadline:
+        servers = [s for s in read_live_servers(environ) if s.unit == unit]
+        match = pick_server(target.path, project_root, servers)
+        if match:
+            return match
+        if read_unit_state(unit) not in UNIT_RUNNING_STATES:
+            break
+        time.sleep(START_POLL_S)
+    raise OpenError(f"{unit} registered no server; see journalctl --user -u '{unit}'")
+
+
+class OpenError(Exception):
+    pass
+
+
+def open_notebook(target: Target, environ: dict) -> Match:
+    project_root, serve_dir = find_project_dirs(target.path)
+    match = pick_server(target.path, project_root, read_live_servers(environ))
+    if match:
+        return match
+    unit = name_unit(serve_dir)
+    locks = runtime_dir(environ)
+    locks.mkdir(parents=True, exist_ok=True)
+    with open(locks / f"{unit}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        match = pick_server(target.path, project_root, read_live_servers(environ))
+        if match:
+            return match
+        wait_while_deactivating(unit)
+        if read_unit_state(unit) not in UNIT_RUNNING_STATES:
+            print(f"marimo-servers: starting marimo for {serve_dir}", file=sys.stderr)
+            notify("Starting marimo", serve_dir, environ)
+            ensure_watchdog(Path(project_root) / ".venv/bin/python")
+            start_unit(unit, root=project_root, serve_dir=serve_dir, environ=environ)
+        return wait_for_server(unit, target, project_root, environ)
+
+
+# ---- serve: the activity checks
+
+
+def read_host_record(hosts_dir: Path, pid: int) -> tuple[str, str] | None:
+    """The host API URL and token a server published, if the file is private to this user
+    (marimo's host protocol, "Local discovery"). Older marimo writes none."""
+    for path in hosts_dir.glob("*.json"):
+        try:
+            stat = path.stat()
+            record = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+            continue
+        if record.get("version") == 1 and record.get("process", {}).get("pid") == pid:
+            return record["url"], record["token"]
+    return None
+
+
+def read_snapshot(url: str, token: str, headers: dict | None = None) -> list[tuple[str, dict]]:
+    """The events a host API stream sends before `ready`: the current state."""
+    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", **(headers or {})})
+    events, kind, data = [], None, []
+    with urllib.request.urlopen(request, timeout=PROBE_TIMEOUT_S) as response:
+        for raw in response:
+            line = raw.decode().rstrip("\r\n")
+            if line == "":
+                if kind == "ready":
+                    return events
+                if kind:
+                    events.append((kind, json.loads("\n".join(data))))
+                kind, data = None, []
+            elif not line.startswith(":"):
+                field, _, value = line.partition(":")
+                value = value.removeprefix(" ")
+                if field == "event":
+                    kind = value
+                elif field == "data":
+                    data.append(value)
+    raise ProbeError("the host API stream ended before its snapshot did")
+
+
+def summarize_notebook(events: list[tuple[str, dict]]) -> tuple[bool, bool]:
+    """Whether a notebook's stream snapshot holds a queued or running run, and whether
+    its document differs from what was last saved."""
+    run_active = any(e["run"]["state"]["status"] in ACTIVE_RUN_STATES for kind, e in events if kind == "run")
+    unsaved = any(e["document"]["etag"] != e["document"]["saved_etag"] for kind, e in events if kind == "document")
+    return run_active, unsaved
+
+
+def read_host_state(host: tuple[str, str]) -> HostState:
+    """Runs and unsaved changes in the notebooks that have a kernel."""
+    url, token = host
+    catalog = read_snapshot(f"{url}/events?kinds=notebook,runtime", token)
+    paths = {
+        e["notebook"]["id"]: e["notebook"].get("path") or e["notebook"]["id"] for k, e in catalog if k == "notebook"
+    }
+    running = {
+        e["runtime"]["notebook_id"]
+        for kind, e in catalog
+        if kind == "runtime" and e["runtime"]["state"]["status"] != "ended"
+    }
+    run_active, unsaved = False, []
+    for notebook in sorted(running):
+        events = read_snapshot(f"{url}/notebooks/{notebook}/events?kinds=document,run", token, CHECK_HEADERS)
+        notebook_run, notebook_unsaved = summarize_notebook(events)
+        run_active |= notebook_run
+        if notebook_unsaved:
+            unsaved.append(paths.get(notebook, notebook))
+    return HostState(run_active, tuple(unsaved))
+
+
+def read_connections(port: int) -> int:
+    """Established connections to a local port, from `ss`: a page open in a browser
+    holds one (its websocket), and so does nvim's follow."""
+    listing = subprocess.run(
+        ["ss", "-Htn", "state", "established", f"( sport = :{port} )"],
+        check=True, capture_output=True, text=True, timeout=PROBE_TIMEOUT_S,
+    ).stdout  # fmt: skip
+    return sum(1 for line in listing.splitlines() if line.strip())
+
+
+def is_firefox_running(profile: Path) -> bool:
+    """Firefox links lock to "IP:+PID" while it runs on the profile; a crash leaves the
+    link behind, so the PID must still be Firefox."""
+    try:
+        pid = os.readlink(profile / "lock").rpartition("+")[2]
+        return os.readlink(f"/proc/{pid}/exe").endswith("/firefox")
+    except OSError:
+        return False
+
+
+def read_tabs(profile: Path) -> tuple[Tab, ...]:
+    if not is_firefox_running(profile):
+        return ()
+    listing = json.loads(
+        subprocess.run(
+            ["tabctl", "--instance", WINDOW, "ls", "--json"],
+            check=True, capture_output=True, text=True, timeout=PROBE_TIMEOUT_S,
+        ).stdout
+    )  # fmt: skip
+    titles = {w["id"]: w.get("title") or "" for w in listing["windows"]}
+    return tuple(
+        Tab(t["url"], bool(t["active"]), int(t.get("lastAccessed") or 0), titles.get(t["windowId"], ""))
+        for t in listing["tabs"]
+    )
+
+
+def select_visible_titles(clients: list[dict], monitors: list[dict], *, window_class: str) -> frozenset[str]:
+    """Titles of the class's windows on a workspace some monitor shows."""
+    shown = {m["activeWorkspace"]["id"] for m in monitors}
+    shown |= {m["specialWorkspace"]["id"] for m in monitors if m["specialWorkspace"].get("name")}
+    return frozenset(
+        c["title"]
+        for c in clients
+        if c["class"] == window_class and c["mapped"] and not c["hidden"] and c["workspace"]["id"] in shown
+    )
+
+
+def read_visible_titles() -> frozenset[str]:
+    """`-i 0` names the running Hyprland by its index: a unit keeps the
+    HYPRLAND_INSTANCE_SIGNATURE of the session it started in, which a restart of
+    Hyprland leaves stale."""
+
+    def hyprctl(what: str) -> list[dict]:
+        return json.loads(
+            subprocess.run(
+                ["hyprctl", "-i", "0", what, "-j"], check=True, capture_output=True, text=True, timeout=PROBE_TIMEOUT_S
+            ).stdout
+        )
+
+    return select_visible_titles(hyprctl("clients"), hyprctl("monitors"), window_class=WINDOW)
+
+
+def read_signals(pid: int, port: int, serve_dir: str, environ: dict, failures: dict[str, str], log) -> Signals:
+    """Each check on its own, so one that fails leaves the others. A failure is logged
+    when it starts or changes, and `failures` keeps the last one of each check."""
+
+    def attempt(name, read):
+        try:
+            value = read()
+        except Exception as error:  # noqa: BLE001 - a broken check must block a stop, not end the server
+            if failures.get(name) != repr(error):
+                log(f"check {name} failed: {error!r}")
+            failures[name] = repr(error)
+            return None
+        if failures.pop(name, None):
+            log(f"check {name} works again")
+        return value
+
+    host_record = attempt("host record", lambda: read_host_record(marimo_state_dir(environ) / "hosts-v1", pid))
+    return Signals(
+        host_api=host_record is not None,
+        host=attempt("host API", lambda: read_host_state(host_record)) if host_record else None,
+        connections=attempt("connections", lambda: read_connections(port)),
+        tabs=attempt("tabs", lambda: read_tabs(notebooks_profile(environ))),
+        visible_titles=attempt("visible windows", read_visible_titles),
+        folder_exists=os.path.isdir(serve_dir),
+    )
+
+
+def select_tabs_on_port(tabs: tuple[Tab, ...], port: int) -> tuple[Tab, ...]:
+    local = re.compile(rf"^https?://(localhost|127\.0\.0\.1|\[::1\]):{port}([/?#]|$)")
+    return tuple(t for t in tabs if local.match(t.url))
+
+
+def assess_read(tabs: tuple[Tab, ...] | None, visible: frozenset[str] | None, *, since_ms: int) -> bool | None:
+    """Whether someone looked at one of these tabs: the tab on show in a window a
+    monitor shows, or a background tab left since `since_ms`."""
+    if tabs is None:
+        return None
+    if any(not t.active and t.last_accessed_ms > since_ms for t in tabs):
+        return True
+    shown = [t for t in tabs if t.active]
+    if not shown:
+        return False
+    if visible is None:
+        return None
+    return any(t.window_title in visible for t in shown)
+
+
+def assess_activity(signals: Signals, *, port: int, since_ms: int) -> Activity:
+    tabs = select_tabs_on_port(signals.tabs, port) if signals.tabs is not None else None
+    if signals.connections or tabs:
+        is_open = True
+    elif signals.connections is None or tabs is None:
+        is_open = None
+    else:
+        is_open = False
+    host = signals.host
+    return Activity(
+        busy=host.run_active if host else None,
+        unsaved=host.unsaved if host else None,
+        open=is_open,
+        read=assess_read(tabs, signals.visible_titles, since_ms=since_ms),
+        folder_exists=signals.folder_exists,
+        host_api=signals.host_api,
+    )
+
+
+def decide_stop(
+    idle: Idle,
+    activity: Activity,
+    *,
+    now: float,
+    nothing_open_limit_s: float = NOTHING_OPEN_LIMIT_S,
+    unread_limit_s: float = UNREAD_LIMIT_S,
+    folder_gone_limit_s: float = FOLDER_GONE_LIMIT_S,
+) -> Decision:
+    """A run or unsaved changes keep the server. A stop needs every check it rests on
+    to have answered; one that did not leaves idle time as it was."""
+    kept = activity.busy is True or bool(activity.unsaved)
+    idle = Idle(
+        last_open=now if kept or activity.open or activity.read else idle.last_open,
+        last_read=now if kept or activity.read else idle.last_read,
+        gone_since=None if activity.folder_exists else (idle.gone_since if idle.gone_since is not None else now),
+    )
+    gone_long = idle.gone_since is not None and now - idle.gone_since >= folder_gone_limit_s
+    if gone_long and (activity.busy is False or not activity.host_api):
+        return Decision(idle, "its folder is gone")
+    known_idle = activity.busy is False and activity.unsaved == ()
+    if known_idle and activity.open is False and now - idle.last_open >= nothing_open_limit_s:
+        return Decision(idle, f"no run, connection or tab for {nothing_open_limit_s / 60:.0f} min")
+    if known_idle and activity.read is False and now - idle.last_read >= unread_limit_s:
+        return Decision(idle, f"no tab of it looked at for {unread_limit_s / 3600:.0f} h")
+    return Decision(idle, None)
+
+
+def write_status(path: Path, status: dict) -> None:
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(status))
+    temporary.replace(path)
+
+
+def wait_for_exit(child: subprocess.Popen, pidfd: int | None, timeout_s: float) -> bool:
+    """Whether marimo exited within `timeout_s`. A pidfd turns readable when it does,
+    where Popen.wait(timeout) polls every 50 ms; a Python built without os.pidfd_open
+    (python-build-standalone's, which uv installs) polls."""
+    if pidfd is None:
+        try:
+            child.wait(timeout_s)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+    if select.select([pidfd], [], [], timeout_s)[0]:
+        child.wait()
+        return True
+    return False
+
+
+def stop_marimo(child: subprocess.Popen) -> None:
+    child.send_signal(signal.SIGTERM)
+    try:
+        child.wait(STOP_WAIT_S)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
+
+
+def serve(serve_dir: str, environ: dict) -> int:
+    """Run marimo on `serve_dir` from the project root (the unit's working directory)
+    until it exits or decide_stop gives a reason to stop it."""
+
+    def log(message: str) -> None:
+        print(message, flush=True)
+
+    # systemctl stop signals every process in the unit, marimo included; exiting 0
+    # through SystemExit lets the status file go and keeps the stop from reading as a
+    # failure.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    command = build_marimo_command(root=os.getcwd(), serve_dir=serve_dir, writelog=shutil.which("marimo-writelog"))
+    child = subprocess.Popen(command)
+    status_path = runtime_dir(environ) / f"{name_unit(serve_dir)}.json"
+    status_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        reason = watch_marimo(child, serve_dir, status_path, environ, log)
+    except Exception as error:  # noqa: BLE001 - a bug here must leave marimo running, not end the unit
+        log(f"idle checks stopped by a bug, marimo keeps running: {error!r}")
+        status_path.unlink(missing_ok=True)
+        return child.wait()
+    try:
+        if reason is None:
+            return child.returncode
+        log(f"stopping marimo: {reason}")
+        stop_marimo(child)
+        return 0
+    finally:
+        status_path.unlink(missing_ok=True)
+
+
+def watch_marimo(child: subprocess.Popen, serve_dir: str, status_path: Path, environ: dict, log) -> str | None:
+    """Check every CHECK_INTERVAL_S until marimo exits (None) or should stop (the reason)."""
+    servers_dir = marimo_state_dir(environ) / "servers"
+    pidfd = os.pidfd_open(child.pid) if hasattr(os, "pidfd_open") else None
+    started = time.monotonic()
+    idle = Idle(started, started, None)
+    since_ms = int(time.time() * 1000)
+    failures: dict[str, str] = {}
+    told_no_host_api = False
+    while not wait_for_exit(child, pidfd, CHECK_INTERVAL_S):
+        try:
+            port = next((e.port for e in read_registry(servers_dir) if e.pid == child.pid), None)
+            if port is None:
+                continue
+            checked_ms = int(time.time() * 1000)
+            signals = read_signals(child.pid, port, serve_dir, environ, failures, log)
+            activity = assess_activity(signals, port=port, since_ms=since_ms)
+            now = time.monotonic()
+            idle, reason = decide_stop(idle, activity, now=now)
+            since_ms = checked_ms
+            if not activity.host_api and not told_no_host_api:
+                log("this marimo writes no host record, so it is not stopped for being idle")
+                told_no_host_api = True
+            write_status(
+                status_path,
+                {
+                    "serve_dir": serve_dir, "pid": child.pid, "port": port, **activity._asdict(),
+                    "open_idle_s": round(now - idle.last_open), "read_idle_s": round(now - idle.last_read),
+                    "failing": sorted(failures), "checked_at": checked_ms // 1000,
+                },
+            )  # fmt: skip
+        except Exception as error:  # noqa: BLE001 - a bug in the checks must not stop the server
+            log(f"check failed: {error!r}")
+            continue
+        if reason:
+            return reason
+    return None
+
+
+# ---- status and prune
+
+
+def is_marimo_process(pid: int) -> bool:
+    try:
+        return b"marimo" in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return False
+
+
+def describe_activity(status: dict) -> str:
+    if not status["host_api"]:
+        return "no host API: never stopped for being idle"
+    kept = []
+    if status["busy"]:
+        kept.append("running")
+    if status["unsaved"]:
+        kept.append(f"unsaved {', '.join(status['unsaved'])}")
+    for name in ("open", "read"):
+        if status[name]:
+            kept.append(name)
+    failing = f"; checks failing: {', '.join(status['failing'])}" if status["failing"] else ""
+    return (
+        f"{', '.join(kept) or 'idle'}; nothing open for {status['open_idle_s'] // 60} of"
+        f" {NOTHING_OPEN_LIMIT_S // 60} min, unread for {status['read_idle_s'] // 60} of"
+        f" {UNREAD_LIMIT_S // 60} min{failing}"
+    )
+
+
+def print_status(environ: dict) -> None:
+    home = environ["HOME"]
+    listening = read_listening()
+    shown_units = set()
+    for entry in read_registry(marimo_state_dir(environ) / "servers"):
+        if entry.pid not in listening.get(entry.port, ()):
+            state = "not listening" if is_marimo_process(entry.pid) else "gone (prune deletes the entry)"
+            print(f":{entry.port}  pid {entry.pid}  {state}")
+            continue
+        try:
+            server = describe_server(entry)
+        except OSError:
+            continue
+        served = server.root or server.only_file or "?"
+        gone = "" if os.path.exists(served) else "  (folder gone)"
+        if server.unit:
+            shown_units.add(server.unit)
+            status_file = runtime_dir(environ) / f"{server.unit}.json"
+            status = json.loads(status_file.read_text()) if status_file.exists() else None
+            who = f"by marimo-servers ({server.unit})"
+            now = f"  [{describe_activity(status)}]" if status else "  [not checked yet]"
+        else:
+            who, now = ("by an agent" if server.by_agent else "by hand"), ""
+        print(f":{entry.port}  pid {entry.pid}  started {who}  serves {served.replace(home, '~', 1)}{gone}{now}")
+    listed = subprocess.run(
+        ["systemctl", "--user", "list-units", "--plain", "--no-legend", f"{UNIT_PREFIX}*.service"],
+        check=False, capture_output=True, text=True,
+    ).stdout  # fmt: skip
+    for unit in (line.split()[0] for line in listed.splitlines() if line.strip()):
+        if unit not in shown_units:
+            print(f"{unit}: running, no server registered (journalctl --user -u '{unit}')")
+
+
+def prune(environ: dict, *, dry_run: bool) -> None:
+    """Delete registry entries whose PID is gone or is no longer marimo: a server killed
+    hard leaves its entry behind."""
+    for entry in read_registry(marimo_state_dir(environ) / "servers"):
+        if is_marimo_process(entry.pid):
+            continue
+        print(f"{'would delete' if dry_run else 'deleted'} {entry.path} (:{entry.port}, pid {entry.pid} gone)")
+        if not dry_run:
+            entry.path.unlink(missing_ok=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("open", help="find or start the server for a notebook").add_argument("target")
+    commands.add_parser("status", help="list registered servers")
+    commands.add_parser("prune", help="delete leftover registry entries").add_argument("--dry-run", action="store_true")
+    commands.add_parser("serve", help="(systemd runs this)").add_argument("serve_dir")
+    args = parser.parse_args()
+    environ = dict(os.environ)
+    if args.command == "open":
+        target = parse_target(args.target)
+        if not os.path.isfile(target.path):
+            raise SystemExit(f"marimo-servers: no notebook at {target.path}")
+        try:
+            match = open_notebook(target, environ)
+        except OpenError as error:
+            notify("marimo did not start", str(error), environ)
+            raise SystemExit(f"marimo-servers: {error}") from None
+        print(json.dumps(describe_match(match, target.fragment)))
+    elif args.command == "status":
+        print_status(environ)
+    elif args.command == "prune":
+        prune(environ, dry_run=args.dry_run)
+    elif args.command == "serve":
+        return serve(args.serve_dir, environ)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
