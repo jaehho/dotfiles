@@ -13,7 +13,7 @@ docs/   writing rules for agent files, GUI app colors, history/
 
 Linked files are already live. Edit under `home/` and the running tool sees the change.
 
-All commands run from `~/dotfiles`. `$P` below is a package name, or `$(ls home | grep -vx wonlab)` for all of them.
+All commands run from `~/dotfiles`. `$P` below is a package name, or `$(ls home | grep -vxE 'wonlab|labpc')` for all of them.
 
 | Task | Command |
 |---|---|
@@ -29,7 +29,7 @@ Do not use `stow --adopt` for the last one: it overwrites the repo copy with the
 ```sh
 git clone https://github.com/jaehho/dotfiles.git ~/dotfiles
 cd ~/dotfiles
-stow --no-folding -d home -t ~ $(ls home | grep -vx wonlab)
+stow --no-folding -d home -t ~ $(ls home | grep -vxE 'wonlab|labpc')
 ```
 
 Install tools with `pacman`. They are not tracked here (`pacman -Qqe` is the inventory).
@@ -54,7 +54,17 @@ cd ~/dotfiles
 stow --no-folding --ignore='btop\.conf' -d home -t ~ tmux nvim fish git theme agents claude wonlab
 ```
 
-On both machines, the first interactive fish of each day runs `dotfiles-pull` in the background: it fast-forwards, restows the machine's packages (wonlab's list and ignores are in `home/wonlab/.config/fish/conf.d/wonlab.fish`; the laptop's default is every package but `wonlab`), and runs `Lazy! restore` when the lockfile changed. If both machines committed since the last pull, the pull fails and every shell says so until `git pull --rebase` fixes it. Ubuntu has no `delta` or `bat` without sudo, so their release binaries are in `~/.local/bin`, with `fd` linking `fdfind`.
+## labpc
+
+labpc, the lab PC, runs Arch in WSL2 and stows the same set with its own package, `labpc`, in place of `wonlab` (never stow it elsewhere); its setup is in jaehho/labpc:
+
+```sh
+git clone https://github.com/jaehho/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+stow --no-folding --ignore='btop\.conf' -d home -t ~ tmux nvim fish git theme agents claude labpc
+```
+
+On every machine, the first interactive fish of each day runs `dotfiles-pull` in the background: it fast-forwards, restows the machine's packages (wonlab's list and ignores are in `home/wonlab/.config/fish/conf.d/wonlab.fish`, labpc's in `home/labpc/.config/fish/conf.d/labpc.fish`; the laptop's default is every package but those two), and runs `Lazy! restore` when the lockfile changed. If both machines committed since the last pull, the pull fails and every shell says so until `git pull --rebase` fixes it. Ubuntu has no `delta` or `bat` without sudo, so their release binaries are in `~/.local/bin`, with `fd` linking `fdfind`.
 
 ## Agents (Claude Code)
 

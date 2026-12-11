@@ -5,14 +5,15 @@
 # so, to be fixed by hand (git pull --rebase).
 #
 # A machine's packages and stow ignores come from its own package
-# (home/wonlab sets dotfiles_packages and dotfiles_stow_ignore); the
-# default is every package but wonlab, with no ignores.
+# (home/wonlab and home/labpc set dotfiles_packages and
+# dotfiles_stow_ignore); the default is every package but those two,
+# with no ignores.
 function dotfiles-pull --description 'Fast-forward ~/dotfiles and restow'
     set -l repo ~/dotfiles
     set -l lock home/nvim/.config/nvim/lazy-lock.json
     set -l packages $dotfiles_packages
     if not set -q packages[1]
-        set packages (path basename $repo/home/*/ | string match -v wonlab)
+        set packages (path basename $repo/home/*/ | string match -rv '^(wonlab|labpc)$')
     end
     set -l before (git -C $repo rev-parse HEAD); or return
     git -C $repo pull --ff-only --quiet; or return
