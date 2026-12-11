@@ -2,7 +2,10 @@
 # session bridge opens Claude sessions only in a running server (ome#78).
 # A window the bridge opens takes this server's PATH (dotfiles#115), so
 # it carries ~/.local/bin. The Arch wiki's tmux autostart unit, as a user
-# service: `systemctl --user enable --now tmux`.
+# service: `systemctl --user enable --now tmux-server`. Not continuum's
+# boot unit: that one sets DISPLAY=:0 (WSLg's display here), and
+# continuum disables any unit named tmux.service whenever its boot
+# option is off, which deletes a stowed link of that name.
 [Unit]
 Description=tmux server, started at boot
 
